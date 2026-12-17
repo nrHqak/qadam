@@ -272,7 +272,7 @@ function Form({
                     />
                   </label>
                   <label>
-                    Описание
+                    Описание и теоретические темы
                     <textarea
                       value={m.description ?? ""}
                       onChange={(e) =>

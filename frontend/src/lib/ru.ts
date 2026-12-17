@@ -11,8 +11,6 @@ export const pages = {
 };
 export type Page = keyof typeof pages;
 export const purpose = {
-  analysis:
-    "Здесь появится сравнение компетенций из вакансий с результатами обучения по выбранной программе.",
   curriculum:
     "Здесь можно будет просматривать версии учебного плана и изменения в модулях.",
   interview:

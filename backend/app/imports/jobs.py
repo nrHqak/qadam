@@ -217,6 +217,7 @@ def source_text(body: VacancyIn) -> str:
             body.salary_min,
             body.salary_max,
             body.employment_type,
+            body.qualification,
             body.experience,
         )
         if v is not None and v != ""

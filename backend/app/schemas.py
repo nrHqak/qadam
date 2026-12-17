@@ -27,6 +27,7 @@ class ProjectOut(NewProject, Record):
 
 
 class VacancyIn(Input):
+    qualification: str | None = Field(default=None, max_length=180)
     city: str | None = Field(default=None, max_length=100)
     region: str | None = Field(default=None, max_length=150)
     source: str = Field(default="manual", min_length=1, max_length=80)

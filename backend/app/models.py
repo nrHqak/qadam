@@ -161,6 +161,7 @@ class Vacancy(Child, Base):
     salary_min: Mapped[int | None]
     salary_max: Mapped[int | None]
     employment_type: Mapped[str | None]
+    qualification: Mapped[str | None]
     content_hash: Mapped[str | None]
     source_document_id: Mapped[UUID | None] = mapped_column(index=True)
     is_demo: Mapped[bool] = mapped_column(server_default="false")
@@ -244,15 +245,29 @@ class Outcome(Child, Base):
 
 
 class Skill(Child, Base):
+    canonical_name: Mapped[str | None]
+    description: Mapped[str | None]
+    category: Mapped[str | None]
+    action: Mapped[str | None]
+    object: Mapped[str | None]
+    aliases: Mapped[list[str]] = mapped_column(JSONB, server_default="[]")
+    parent_skill_id: Mapped[UUID | None] = mapped_column(index=True)
     __tablename__ = "skills"
     name: Mapped[str]
     __table_args__ = (
         UniqueConstraint("id", "project_id"),
         UniqueConstraint("project_id", "name"),
+        reference("parent_skill_id", "skills"),
     )
 
 
 class VacancySkill(Audit, Base):
+    id: Mapped[UUID] = mapped_column(
+        unique=True, server_default=text("gen_random_uuid()")
+    )
+    evidence_quote: Mapped[str | None]
+    source_version: Mapped[str | None]
+    requirement_type: Mapped[str | None]
     evidence_fragment_id: Mapped[UUID | None] = mapped_column(index=True)
     coverage: Mapped[float | None]
     expert_confirmed: Mapped[bool | None]
@@ -269,6 +284,12 @@ class VacancySkill(Audit, Base):
 
 
 class OutcomeSkill(Audit, Base):
+    id: Mapped[UUID] = mapped_column(
+        unique=True, server_default=text("gen_random_uuid()")
+    )
+    evidence_quote: Mapped[str | None]
+    source_version: Mapped[str | None]
+    requirement_type: Mapped[str | None]
     evidence_fragment_id: Mapped[UUID | None] = mapped_column(index=True)
     coverage: Mapped[float | None]
     expert_confirmed: Mapped[bool | None]
@@ -315,3 +336,81 @@ class Assessment(Entity, Base):
     )
     score: Mapped[int]
     __table_args__ = (CheckConstraint("score between 0 and 100", name="score_range"),)
+
+
+class AnalysisRun(Child, Base):
+    __tablename__ = "analysis_runs"
+    # Historical identifiers survive deletion of individual inputs.
+    program_id: Mapped[UUID | None] = mapped_column(index=True)
+    program_title: Mapped[str | None]
+    user_id: Mapped[UUID]
+    parameters: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    versions: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    provider: Mapped[str]
+    model: Mapped[str]
+    embedding_model: Mapped[str | None]
+    prompt_version: Mapped[str]
+    methodology: Mapped[str]
+    status: Mapped[str]
+    progress: Mapped[int] = mapped_column(server_default="0")
+    stage: Mapped[str]
+    error: Mapped[str | None]
+    is_stale: Mapped[bool] = mapped_column(server_default="false")
+    metrics: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+    diagnostics: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+    __table_args__ = (
+        UniqueConstraint("id", "project_id"),
+        CheckConstraint(
+            "status in ('queued','running','completed','failed')", name="analysis_state"
+        ),
+    )
+
+
+class AnalysisResult(Child, Base):
+    __tablename__ = "analysis_results"
+    run_id: Mapped[UUID]
+    skill_id: Mapped[UUID]
+    name: Mapped[str]
+    category: Mapped[str]
+    count: Mapped[int]
+    demand: Mapped[float]
+    coverage: Mapped[float | None]
+    gap: Mapped[float | None]
+    __table_args__ = (
+        UniqueConstraint("id", "project_id"),
+        UniqueConstraint("run_id", "skill_id"),
+        link("run_id", "analysis_runs"),
+        reference("skill_id", "skills"),
+    )
+
+
+class SkillMatch(Child, Base):
+    __tablename__ = "skill_matches"
+    result_id: Mapped[UUID] = mapped_column(index=True)
+    vacancy_skill_id: Mapped[UUID]
+    outcome_skill_id: Mapped[UUID | None]
+    module_id: Mapped[UUID | None]
+    similarity_score: Mapped[float | None]
+    coverage_level: Mapped[float | None]
+    market_evidence: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    curriculum_evidence: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    explanation: Mapped[str]
+    review_status: Mapped[str] = mapped_column(server_default="pending_review")
+    reviewer_id: Mapped[UUID | None]
+    comment: Mapped[str | None]
+    requires_confirmation: Mapped[bool] = mapped_column(server_default="false")
+    __table_args__ = (
+        link("result_id", "analysis_results"),
+        CheckConstraint(
+            "review_status in ('pending_review','confirmed','rejected')",
+            name="match_state",
+        ),
+        CheckConstraint("coverage_level in (0,0.25,0.5,0.75,1)", name="match_scale"),
+    )
+
+
+class AICache(Child, Base):
+    __tablename__ = "ai_cache"
+    key: Mapped[str]
+    value: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    __table_args__ = (UniqueConstraint("project_id", "key"),)

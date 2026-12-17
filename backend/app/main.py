@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 
+from .analytics import router as analytics
 from .config import settings
 from .db import DB
 from .imports import router as imports
@@ -20,7 +21,7 @@ from .projects import router as projects
 from .skills import router as skills
 from .vacancies import router as vacancies
 
-app = FastAPI(title="Qadam", version="0.2.0")
+app = FastAPI(title="Qadam", version="0.3.0")
 api = APIRouter(prefix="/api/v1")
 log = logging.getLogger("qadam")
 log.setLevel(logging.INFO)
@@ -98,6 +99,6 @@ def health(db: DB) -> dict[str, str]:
     return {"status": "ok"}
 
 
-for module in (imports, projects, vacancies, programs, skills):
+for module in (imports, projects, vacancies, programs, skills, analytics):
     api.include_router(module.router)
 app.include_router(api)

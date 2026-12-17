@@ -213,6 +213,10 @@ def draft(fragments: list[Fragment]) -> Row:
         ):
             outcome = {"description": m[3], "code": m[2], "evidence_fragment_id": fid}
             unit["outcomes"].append(outcome)
+        elif unit and re.match(
+            r"^(?:описание(?: модуля)?|теоретические темы|тема)\s*[:–-]", text, re.I
+        ):
+            unit["description"] = (unit.get("description", "") + "\n" + text).strip()
         elif outcome and (
             m := re.match(
                 r"(критерии(?: оценивания)?|практическ\w* задани\w*)\s*:\s*(.+)",
@@ -262,6 +266,15 @@ def draft(fragments: list[Fragment]) -> Row:
                 if unit:
                     for label, val in row.items():
                         key = next((v for k, v in HOURS.items() if k in label), None)
+                        if val and label in (
+                            "описание",
+                            "описание модуля",
+                            "теоретические темы",
+                            "тема",
+                        ):
+                            unit["description"] = (
+                                unit.get("description", "") + "\n" + label + ": " + val
+                            ).strip()
                         if key and number(val) is not None:
                             unit[key] = number(val)
                     desc = next(

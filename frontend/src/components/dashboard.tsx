@@ -1,3 +1,4 @@
+import { useHistory, metric, scope, stamp } from "@/lib/analysis";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState } from "react";
@@ -26,11 +27,18 @@ const Trend = dynamic(() => import("./charts"), {
 });
 type Props = { jobs: Vacancy[]; catalog: Catalog; open: (v: Vacancy) => void };
 export function Overview({
+  pid,
   jobs,
   catalog,
   programs,
   open,
-}: Props & { programs: number }) {
+}: Props & { programs: number; pid: string }) {
+  const current = useHistory(pid).data?.find((r) => r.status === "completed");
+  const selected = jobs.filter(
+    (j) =>
+      j.is_demo === (current?.parameters.demo ?? jobs.every((v) => v.is_demo)),
+  );
+  const ids = new Set(selected.map((j) => j.id));
   const imported = jobs.filter((j) => !j.is_demo && j.imported_at);
   const ready =
     jobs.some((j) => !j.is_demo && j.raw_text) &&
@@ -38,8 +46,9 @@ export function Overview({
     !catalog.pending;
   const [all, setAll] = useState(false);
   const counts = new Map<string, number>();
-  for (const skills of Object.values(catalog.links))
-    for (const s of skills) counts.set(s, (counts.get(s) ?? 0) + 1);
+  for (const [id, skills] of Object.entries(catalog.links))
+    if (ids.has(id))
+      for (const s of skills) counts.set(s, (counts.get(s) ?? 0) + 1);
   const ranked = catalog.skills
     .map((name) => ({ name, count: counts.get(name) ?? 0 }))
     .sort((a, b) => b.count - a.count);
@@ -51,7 +60,9 @@ export function Overview({
           <strong>{count}</strong>
         </div>
         <div className="track">
-          <div style={{ width: (100 * count) / (jobs.length || 1) + "%" }} />
+          <div
+            style={{ width: (100 * count) / (selected.length || 1) + "%" }}
+          />
         </div>
       </div>
     );
@@ -124,11 +135,48 @@ export function Overview({
                 : "Нужны результаты обучения"}
         </span>
       </section>
+      <Link
+        href="/analysis"
+        className="panel flex items-center flex-wrap gap-3 px-5 py-4 hover:border-teal-300"
+      >
+        <strong>Анализ компетенций</strong>
+        {current ? (
+          <>
+            <span className="text-xs text-slate-500">
+              {scope(current)} · {stamp(current)}
+            </span>
+            {current.is_stale ? (
+              <span className="tag review_required">Данные изменились</span>
+            ) : (
+              <>
+                <span>
+                  Вакансии <b>{current.metrics.vacancies}</b>
+                </span>
+                <span>
+                  Покрытие известно{" "}
+                  <b>
+                    {current.metrics.known}/{current.metrics.skills}
+                  </b>
+                </span>
+                <span>
+                  Индекс{" "}
+                  <b className="text-primary">
+                    {metric(current.metrics.alignment)}
+                  </b>
+                </span>
+              </>
+            )}
+          </>
+        ) : (
+          <span className="text-slate-500">Настроить выборку</span>
+        )}
+        <ArrowRight className="ml-auto text-primary" size={18} />
+      </Link>
       <div className="charts">
         <Trend jobs={jobs} />
         <section className="panel chart">
           <div className="panel-head">
-            <h2>Топ компетенций</h2>
+            <h2>Топ компетенций {selected[0]?.is_demo ? "· Демо" : ""}</h2>
             <button className="text-link" onClick={() => setAll(true)}>
               Все <ArrowRight />
             </button>
@@ -149,7 +197,8 @@ export function Overview({
       {all && (
         <Modal title="Компетенции проекта" close={() => setAll(false)}>
           <p>
-            Число вакансий, в которых отмечена компетенция, из {jobs.length}.
+            Число вакансий, в которых отмечена компетенция, из {selected.length}
+            .
           </p>
           {ranked.length ? ranked.map(bar) : <p>Каталог пока пуст</p>}
         </Modal>

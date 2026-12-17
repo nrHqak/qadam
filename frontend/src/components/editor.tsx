@@ -152,6 +152,14 @@ export function Editor({
                   />
                 </label>
                 <label>
+                  Квалификация
+                  <Input
+                    name="qualification"
+                    maxLength={180}
+                    defaultValue={job?.qualification ?? ""}
+                  />
+                </label>
+                <label>
                   Опыт работы
                   <select
                     name="experience"

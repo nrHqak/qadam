@@ -28,6 +28,11 @@ import { Overview, Vacancies } from "./dashboard";
 import { Pipeline, ModulesButton } from "./pipeline";
 import { ProfilePhoto } from "./profile-photo";
 
+import dynamic from "next/dynamic";
+const Analysis = dynamic(() => import("./analysis"), {
+  ssr: false,
+  loading: () => <Loading />,
+});
 export function Workspace({ page }: { page: Page }) {
   const selection = useContext(Selection);
   const [edit, setEdit] = useState<Edit>();
@@ -183,12 +188,12 @@ function Content({
   const jobs = useQuery({
     queryKey: ["vacancies", pid],
     queryFn: () => api.vacancies(pid),
-    enabled: page === "dashboard" || page === "market",
+    enabled: page === "dashboard" || page === "market" || page === "analysis",
   });
   const programs = useQuery({
     queryKey: ["programs", pid],
     queryFn: () => api.programs(pid),
-    enabled: page === "dashboard" || page === "programs",
+    enabled: page === "dashboard" || page === "programs" || page === "analysis",
   });
   const catalog = useQuery({
     queryKey: ["catalog", pid],
@@ -206,6 +211,18 @@ function Content({
         <Button onClick={() => void failed.refetch()}>Повторить</Button>
       </div>
     );
+  if (page === "analysis")
+    return jobs.data && programs.data ? (
+      <Analysis
+        key={pid}
+        pid={pid}
+        writable={writable}
+        jobs={jobs.data}
+        programs={programs.data}
+      />
+    ) : (
+      <Loading />
+    );
   if (page === "dashboard" || page === "market") {
     if (!jobs.data || !catalog.data) return <Loading />;
     const props = {
@@ -220,7 +237,7 @@ function Content({
         <Vacancies {...props} />
       </>
     ) : programs.data ? (
-      <Overview {...props} programs={programs.data.length} />
+      <Overview pid={pid} {...props} programs={programs.data.length} />
     ) : (
       <Loading />
     );

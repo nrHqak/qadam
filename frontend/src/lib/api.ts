@@ -27,6 +27,7 @@ export type Project = Entry & { college_id: string };
 export type Vacancy = Entry & {
   project_id: string;
   employer: string;
+  qualification: string | null;
   city: string | null;
   region: string | null;
   source: string;
@@ -61,7 +62,7 @@ export type Catalog = {
 export type Entity = Project | Vacancy | Program;
 export type Kind = "projects" | "vacancies" | "programs";
 
-async function request<T>(
+export async function request<T>(
   path: string,
   method = "GET",
   payload?: object,

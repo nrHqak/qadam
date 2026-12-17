@@ -20,6 +20,10 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://qadam:${POSTGRES_PASSWORD}@db:5432/qadam
       AUTH_MODE: demo
+      AI_PROVIDER: ${AI_PROVIDER:-local}
+      AI_MODEL: ${AI_MODEL:-qadam-rules-v1.1}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
     depends_on:
       db:
         condition: service_healthy
