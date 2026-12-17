@@ -18,6 +18,7 @@ test("Подтверждённый дефицит → оптимизация →
   page.on("pageerror", (e) => errors.push(e.message));
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
+  const tab = (name: string | RegExp) => page.getByRole("tab", { name });
   const shot = async (file: string) => {
     if (process.env.SCREEN_DIR)
       await page.screenshot({
@@ -79,11 +80,13 @@ test("Подтверждённый дефицит → оптимизация →
     await button("Запустить анализ").click();
     await button("Диагностика ПЛК").first().click({ timeout: 18000 });
     await button("Подтвердить").click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(
+      page.getByText("Решение сохранено", { exact: false }),
+    ).toBeVisible();
     await page.locator('aside a[href="/curriculum"]').click();
     await button("Подготовить изменение").click();
     await button("Сформировать черновик").click();
-    await button("Редактировать").click();
+    await tab("Редактировать").click();
     await page.getByLabel("Изменение соответствует").check();
     await page.getByLabel("Проверил доступность").check();
     const criteria = page.getByRole("textbox", {
@@ -95,7 +98,7 @@ test("Подтверждённый дефицит → оптимизация →
     await expect(page.getByText("62,5%", { exact: true })).toBeVisible();
     await criteria.fill(original);
     await expect(page.getByText("75%", { exact: true })).toBeVisible();
-    await button("Часы").click();
+    await tab("Часы").click();
     await page.getByLabel("Доступная практика", { exact: true }).fill("16");
     for (const [i, hours] of [52, 12, 4].entries()) {
       await page
@@ -135,7 +138,7 @@ test("Подтверждённый дефицит → оптимизация →
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(390);
     await button("Все предложения").click();
-    await page.getByRole("button", { name: /Версии · 2/ }).click();
+    await tab(/Версии · 2/).click();
     await page.getByRole("button", { name: "Содержание" }).first().click();
     await expect(page.getByRole("dialog")).toContainText(
       "Практических заданий в контракте · 1",

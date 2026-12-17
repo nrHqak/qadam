@@ -2,100 +2,117 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import { type Skill, type Match, pct, score } from "@/lib/analysis";
+import { type Skill, type Match, pct } from "@/lib/analysis";
 
-function compare(data: Skill[], both: boolean) {
+const levels = [
+  ["lv-none", "Нет данных"],
+  ["lv-0", "0% отсутствует"],
+  ["lv-25", "25% упоминание"],
+  ["lv-50", "50% метод"],
+  ["lv-75", "75% практика"],
+  ["lv-100", "100% оценивание"],
+] as const;
+
+function Compare({ data }: { data: Skill[] }) {
+  const both = data.some((r) => r.coverage != null);
+  // Without coverage the chart would only repeat the matrix's demand column.
+  if (!both) return null;
   const series = data.map((s) => ({
     name: s.name,
     demand: Number((100 * s.demand).toFixed(1)),
     coverage: s.coverage == null ? null : s.coverage * 100,
   }));
   return (
-    <section className="panel p-5">
-      <h2 className="mb-3">
-        {both ? "Спрос и покрытие" : "Востребованные компетенции"}
-      </h2>
-      <ResponsiveContainer
-        width="100%"
-        height={Math.max(210, series.length * 49 + 65)}
-        minWidth={0}
-      >
-        <BarChart
-          data={series}
-          layout="vertical"
-          margin={{ right: 18, left: 0, top: 4 }}
-          barSize={11}
-        >
-          <CartesianGrid
-            horizontal={false}
-            stroke="#e6edf0"
-            strokeDasharray="3 4"
-          />
-          <XAxis
-            type="number"
-            domain={[0, 100]}
-            unit="%"
-            tick={{ fontSize: 11 }}
-            axisLine={false}
-            tickLine={false}
-          />
-          <YAxis
-            dataKey="name"
-            type="category"
-            width={125}
-            interval={0}
-            tick={{ fontSize: 11, fill: "#465469" }}
-            tickFormatter={(s: string) =>
-              s.length > 31 ? s.slice(0, 29) + "…" : s
-            }
-            axisLine={false}
-            tickLine={false}
-          />
-          <Tooltip
-            cursor={{ fill: "#f3f7f9" }}
-            contentStyle={{
-              borderRadius: 10,
-              fontSize: 12,
-              maxWidth: 250,
-              whiteSpace: "normal",
-            }}
-          />
-          <Bar
-            isAnimationActive={false}
-            name="Спрос"
-            dataKey="demand"
-            unit="%"
-            fill="#008671"
-            radius={[0, 4, 4, 0]}
-          />
+    <section className="panel overflow-hidden">
+      <div className="panel-head">
+        <h2>Спрос и покрытие</h2>
+        <span className="legend">
+          <span>
+            <i className="hourbar-key practice" />
+            Спрос
+          </span>
           {both && (
+            <span>
+              <i style={{ background: "var(--color-teal-300)" }} />
+              Покрытие
+            </span>
+          )}
+        </span>
+      </div>
+      <div className="px-2 pt-3 pb-1">
+        <ResponsiveContainer
+          width="100%"
+          height={Math.max(200, series.length * (both ? 40 : 30) + 40)}
+          minWidth={0}
+        >
+          <BarChart
+            data={series}
+            layout="vertical"
+            margin={{ right: 20, left: 4, top: 0, bottom: 0 }}
+            barSize={both ? 9 : 12}
+            barGap={2}
+          >
+            <CartesianGrid horizontal={false} stroke="#e1e4dc" />
+            <XAxis
+              type="number"
+              domain={[0, 100]}
+              unit="%"
+              tick={{ fontSize: 11, fill: "#5d6963" }}
+              axisLine={false}
+              tickLine={false}
+            />
+            <YAxis
+              dataKey="name"
+              type="category"
+              width={150}
+              interval={0}
+              tick={{ fontSize: 11.5, fill: "#26312d" }}
+              tickFormatter={(s: string) =>
+                s.length > 26 ? s.slice(0, 24) + "…" : s
+              }
+              axisLine={false}
+              tickLine={false}
+            />
+            <Tooltip
+              cursor={{ fill: "#f1f7e1" }}
+              contentStyle={{
+                borderRadius: 6,
+                border: "1px solid #dce2da",
+                fontSize: 12,
+                maxWidth: 260,
+                whiteSpace: "normal",
+              }}
+            />
             <Bar
               isAnimationActive={false}
-              name="Покрытие"
-              dataKey="coverage"
+              name="Спрос"
+              dataKey="demand"
               unit="%"
-              fill="#7997dd"
-              radius={[0, 4, 4, 0]}
+              fill="#163d36"
+              radius={[0, 2, 2, 0]}
             />
-          )}
-          {both && (
-            <Legend
-              iconType="circle"
-              iconSize={8}
-              wrapperStyle={{ fontSize: 12 }}
-            />
-          )}
-        </BarChart>
-      </ResponsiveContainer>
+            {both && (
+              <Bar
+                isAnimationActive={false}
+                name="Покрытие"
+                dataKey="coverage"
+                unit="%"
+                fill="#a9cf8a"
+                radius={[0, 2, 2, 0]}
+              />
+            )}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
     </section>
   );
 }
+
 function cell(matches: Match[], id: string) {
   const all = matches.filter(
     (m) =>
@@ -109,24 +126,18 @@ function cell(matches: Match[], id: string) {
   );
   const max = values.length ? Math.max(...values) : null;
   return (
-    <td key={id}>
-      <div
-        className="rounded p-2 text-center font-medium"
-        style={{
-          background:
-            max == null
-              ? "#f5f7fa"
-              : max === 0
-                ? "#fee2e2"
-                : "rgba(0,134,113," + (max * 0.85 + 0.1) + ")",
-          color: max && max >= 0.75 ? "white" : "#334155",
-        }}
+    <td key={id} className="cell">
+      <span
+        className={
+          "swatch " + (max == null ? "lv-none" : "lv-" + Math.round(max * 100))
+        }
       >
-        {pct(max)}
-      </div>
+        {max == null ? "—" : pct(max)}
+      </span>
     </td>
   );
 }
+
 export function AnalysisCharts({
   rows,
   matches,
@@ -138,48 +149,40 @@ export function AnalysisCharts({
   modules: { module_id: string; module_name: string }[];
   choose: (id: string) => void;
 }) {
-  const priority = rows
-    .filter((s) => s.gap != null && s.gap > 0)
-    .sort((a, b) => Number(b.gap) - Number(a.gap));
+  const top = [...rows].sort((a, b) => b.demand - a.demand).slice(0, 10);
   return (
-    <>
-      <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-        {compare(rows.slice(0, 8), false)}
-        {rows.some((r) => r.coverage != null) ? (
-          compare(rows.filter((r) => r.coverage != null).slice(0, 8), true)
-        ) : (
-          <section className="panel grid content-center gap-2 p-6">
-            <h2>Спрос и покрытие</h2>
-            <p className="text-sm text-slate-500">
-              Сравнение появится, когда хотя бы для одной компетенции будет
-              известно покрытие.
-            </p>
-          </section>
-        )}
-      </div>
+    <div
+      className={
+        "grid items-start gap-4 " +
+        (modules.length ? "xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]" : "")
+      }
+    >
       {modules.length > 0 && (
         <section className="panel overflow-hidden">
-          <h2 className="p-5">Покрытие по модулям</h2>
-          <div className="overflow-auto">
+          <div className="panel-head">
+            <h2>Покрытие по модулям</h2>
+          </div>
+          <div className="table-wrap heat max-h-[520px]">
             <table>
               <thead>
                 <tr>
-                  <th>Компетенция</th>
+                  <th className="min-w-40">Компетенция</th>
                   {modules.map((m) => (
                     <th
-                      className="min-w-32 max-w-56 whitespace-normal"
+                      className="max-w-40 min-w-20 whitespace-normal"
                       key={m.module_id}
+                      title={m.module_name}
                     >
-                      {m.module_name}
+                      <span className="line-clamp-2">{m.module_name}</span>
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {rows.map((s) => (
-                  <tr key={s.id} onClick={() => choose(s.id)}>
+                  <tr key={s.id} className="row" onClick={() => choose(s.id)}>
                     <td>
-                      <button>{s.name}</button>
+                      <button className="text-left">{s.name}</button>
                     </td>
                     {modules.map((m) =>
                       cell(matches.get(s.id) ?? [], m.module_id),
@@ -189,51 +192,17 @@ export function AnalysisCharts({
               </tbody>
             </table>
           </div>
-          <p className="px-5 py-3 text-xs text-slate-500">
-            Прочерк означает, что нет подтверждающего материала для этой пары.
-            Цвет показывает уровень покрытия от 0 до 100%.
-          </p>
+          <div className="legend border-t px-4 py-2.5">
+            {levels.map(([cls, label]) => (
+              <span key={cls}>
+                <i className={cls} />
+                {label}
+              </span>
+            ))}
+          </div>
         </section>
       )}
-      <section className="panel overflow-hidden">
-        <h2 className="p-5">Приоритетные дефициты</h2>
-        {priority.length ? (
-          <div className="overflow-auto">
-            <table>
-              <thead>
-                <tr>
-                  <th>Компетенция</th>
-                  <th>Спрос</th>
-                  <th>Покрытие</th>
-                  <th>Балл из 100</th>
-                </tr>
-              </thead>
-              <tbody>
-                {priority.map((r) => (
-                  <tr key={r.id} onClick={() => choose(r.id)}>
-                    <td>
-                      <button className="font-medium text-primary">
-                        {r.name}
-                      </button>
-                    </td>
-                    <td>{pct(r.demand)}</td>
-                    <td>{pct(r.coverage)}</td>
-                    <td>
-                      <b className="text-slate-800">{score(r.gap)}</b>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="px-5 pb-5 text-sm text-slate-500">
-            {rows.some((r) => r.coverage != null)
-              ? "Среди оценённых компетенций дефицитов нет."
-              : "Недостаточно данных для расчёта."}
-          </p>
-        )}
-      </section>
-    </>
+      <Compare data={top} />
+    </div>
   );
 }

@@ -73,14 +73,14 @@ test("Анализ, цитаты, решение методиста и пере�
       .getByRole("button", { name: "Диагностика ПЛК", exact: true })
       .first()
       .click();
-    const dialog = page.getByRole("dialog");
+    const dialog = page.getByRole("complementary", { name: "Доказательства" });
     await expect(dialog).toContainText("Диагностировать ПЛК");
     if (process.env.SCREEN_DIR)
       await page.screenshot({ path: process.env.SCREEN_DIR + "/evidence.png" });
     await dialog.getByLabel("Уровень покрытия").selectOption("0.5");
     await dialog.getByLabel("Комментарий").fill("Проверено");
     await dialog.getByRole("button", { name: "Подтвердить" }).click();
-    await expect(dialog).toHaveCount(0);
+    await expect(dialog.getByRole("status")).toContainText("Решение сохранено");
     await expect(page.getByText("25%", { exact: true }).first()).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     if (process.env.SCREEN_DIR)

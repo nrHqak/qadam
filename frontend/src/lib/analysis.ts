@@ -127,6 +127,7 @@ export function useResults(pid: string, id: string) {
       ]);
       return { detail, rows, matches };
     },
+    enabled: !!id,
   });
 }
 export const metric = (value: number | null) =>

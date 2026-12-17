@@ -7,7 +7,6 @@ import {
   Text,
   History,
   ChevronRight,
-  FileText,
   LoaderCircle,
 } from "lucide-react";
 import { type Batch, type Program, type Vacancy, pipeline } from "@/lib/api";
@@ -139,39 +138,34 @@ export function Pipeline({
   }
   const title = program ? "Импорт программы" : "Импорт вакансий";
   return (
-    <div className="panel sourcebar">
-      <div>
-        <i className="square tone0">
-          {program ? <FileText /> : <FileSpreadsheet />}
-        </i>
-        <div>
-          <h2>{program ? "Документы программ" : "Источники вакансий"}</h2>
-          <p>
-            {pending
-              ? "Ожидают проверки · " + pending
-              : program
-                ? "PDF, DOCX, TXT · до 10 МБ"
-                : "Enbek.kz, текст, CSV или JSON"}
-          </p>
-        </div>
-      </div>
-      <div>
-        <Button variant="outline" onClick={() => setView("history")}>
-          <History />
-          История{items.length ? " · " + items.length : ""}
-        </Button>
-        {writable && (
-          <Button
-            onClick={() => {
-              setMethod("file");
-              setView("upload");
-            }}
-          >
-            <UploadCloud />
-            {program ? "Загрузить документ" : "Импорт вакансий"}
-          </Button>
+    <div className="importbar">
+      <p className="muted">
+        {pending ? (
+          <span className="tag review_required">
+            Ожидают проверки · {pending}
+          </span>
+        ) : program ? (
+          "Документы PDF, DOCX или TXT до 10 МБ"
+        ) : (
+          "Enbek.kz, текст, CSV или JSON"
         )}
-      </div>
+      </p>
+      <Button size="sm" variant="ghost" onClick={() => setView("history")}>
+        <History />
+        История{items.length ? " · " + items.length : ""}
+      </Button>
+      {writable && (
+        <Button
+          size="sm"
+          onClick={() => {
+            setMethod("file");
+            setView("upload");
+          }}
+        >
+          <UploadCloud />
+          {program ? "Загрузить документ" : "Импорт вакансий"}
+        </Button>
+      )}
       {view && (
         <Modal
           wide={
@@ -424,7 +418,7 @@ function Report({
                   </>
                 )}
                 {target && (
-                  <div className="mt-3 rounded-lg bg-slate-50 p-3">
+                  <div className="mt-3 rounded-md bg-slate-50 p-3">
                     В проекте · {target.title}, {target.employer}
                     <p>{target.raw_text || target.description}</p>
                   </div>

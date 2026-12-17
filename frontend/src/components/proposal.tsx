@@ -59,56 +59,85 @@ export function Proposal(props: Props) {
   );
 }
 
-function Metrics({ sim, before }: { sim: Forecast; before: number }) {
+function HoursCompare({ sim }: { sim: Forecast }) {
+  const total = (h: Record<string, number>) =>
+    keys.reduce((n, k) => n + (h[k] ?? 0), 0);
+  const max = Math.max(total(sim.hours.before), total(sim.hours.after), 1);
   return (
-    <section className="panel grid gap-4 p-5">
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        {[
-          ["Текущий индекс", metric(sim.baseline)],
-          ["Прогноз индекса", metric(sim.projected)],
-          ["Покрытие навыка", pct(before) + " → " + pct(sim.level)],
-          ["Закрытые дефициты", sim.closed],
-        ].map(([label, value], i) => (
-          <div className="text-xs text-slate-500" key={label}>
-            {label}
-            <b
-              className={
-                "mt-1 block text-xl " +
-                (i === 1 ? "text-primary" : "text-slate-800")
-              }
-            >
-              {value}
-            </b>
+    <div className="grid gap-1.5">
+      {(["before", "after"] as const).map((when) => (
+        <div
+          key={when}
+          className="grid grid-cols-[52px_minmax(0,1fr)_52px] items-center gap-2 text-xs"
+        >
+          <span className="text-slate-500">
+            {when === "before" ? "Было" : "Стало"}
+          </span>
+          <div className="hourbar" aria-hidden>
+            {keys.map((k) => (
+              <span
+                key={k}
+                className={k}
+                style={{ width: (100 * sim.hours[when][k]) / max + "%" }}
+              />
+            ))}
           </div>
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-4 border-t pt-3 text-sm">
+          <span className="num text-right">{total(sim.hours[when])} ч</span>
+        </div>
+      ))}
+      <div className="legend">
         {keys.map((k) => (
           <span key={k}>
+            <i className={"hourbar-key " + k} />
             {categories[k]}{" "}
-            <b>
+            <b className="num">
               {sim.hours.before[k]} → {sim.hours.after[k]} ч
             </b>
           </span>
         ))}
       </div>
-      <p className="text-xs text-slate-500">
-        Прогноз документального покрытия на той же выборке вакансий. Фактические
-        навыки студентов не проверялись.
-      </p>
-      <details className="text-sm">
-        <summary className="cursor-pointer text-primary">
-          Покрытие по всем компетенциям
-        </summary>
-        {sim.skills.map((r, i) => (
-          <div className="mt-2 flex justify-between gap-3" key={i}>
-            {r.name}
-            <b>
-              {pct(r.coverage)} → {pct(r.projected)}
-            </b>
+    </div>
+  );
+}
+
+function Metrics({ sim, before }: { sim: Forecast; before: number }) {
+  return (
+    <section className="panel overflow-hidden">
+      <div className="metrics rounded-none border-0 border-b">
+        {[
+          ["Текущий индекс", metric(sim.baseline), ""],
+          ["Прогноз индекса", metric(sim.projected), "lead"],
+          ["Покрытие навыка", pct(before) + " → " + pct(sim.level), ""],
+          ["Закрытые дефициты", sim.closed, ""],
+        ].map(([label, value, cls]) => (
+          <div key={label} className={String(cls) || undefined}>
+            {label}
+            <strong>{value}</strong>
           </div>
         ))}
-      </details>
+      </div>
+      <div className="grid gap-3 px-4 py-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start">
+        <HoursCompare sim={sim} />
+        <div className="grid gap-1.5 text-xs text-slate-500">
+          <p>
+            Прогноз документального покрытия на той же выборке вакансий.
+            Фактические навыки студентов не проверялись.
+          </p>
+          <details className="text-[13px] text-slate-700">
+            <summary className="text-link cursor-pointer">
+              Покрытие по всем компетенциям
+            </summary>
+            {sim.skills.map((r, i) => (
+              <div className="mt-1.5 flex justify-between gap-3" key={i}>
+                {r.name}
+                <b className="num shrink-0">
+                  {pct(r.coverage)} → {pct(r.projected)}
+                </b>
+              </div>
+            ))}
+          </details>
+        </div>
+      </div>
     </section>
   );
 }
@@ -143,6 +172,12 @@ function EditorView({
     const id = setTimeout(() => settle(p), 340);
     return () => clearTimeout(id);
   }, [p]);
+  useEffect(() => {
+    if (!dirty) return;
+    const guard = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [dirty]);
   const preview = useQuery({
     queryKey: ["simulate", pid, item.id, revision, debounced],
     queryFn: () =>
@@ -210,72 +245,96 @@ function EditorView({
     practice: "Практическая работа",
     history: "Согласование",
   };
+  const flow = ["draft", "pending_review", "approved"];
+  const at = flow.indexOf(status === "changes_requested" ? "draft" : status);
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant="ghost" onClick={() => (dirty ? ask("leave") : back())}>
+      <div className="toolbar">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => (dirty ? ask("leave") : back())}
+        >
           <ArrowLeft />
           Все предложения
         </Button>
+        <div className="grow" />
         <Button
+          size="sm"
           variant="outline"
           disabled={dirty || pending || download.isPending}
+          title={dirty ? "Сохраните черновик перед экспортом" : undefined}
           onClick={() => download.mutate()}
         >
           <Download />
           Экспорт DOCX
         </Button>
       </div>
-      <section className="panel grid gap-3 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2>{b.name}</h2>
-          <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800">
-            {states[status]} · {revision}
-          </span>
+      <section className="panel">
+        <div className="detail-head static">
+          <div className="grid min-w-0 gap-1">
+            <h2 className="text-lg wrap-anywhere">{b.name}</h2>
+            <p className="text-[13px] text-slate-600">
+              {b.program_title} › {module.title} · версия {version?.number} →{" "}
+              {final ? "версия " + final.number : "предложение"}
+            </p>
+            <p className="text-xs text-slate-500">
+              {b.mode === "llm"
+                ? "LLM · " + b.model
+                : b.mode === "mock"
+                  ? "Тестовый провайдер"
+                  : "Шаблонная рекомендация"}{" "}
+              · Спрос {b.count}/{b.sample} · {b.demo ? "Демо" : "Рынок"}
+            </p>
+          </div>
+          <div className="grid justify-items-end gap-2">
+            <span className={"tag " + status}>
+              {states[status]} · {revision}
+            </span>
+            {at >= 0 && !summary.conflict && (
+              <div className="status-steps" aria-hidden>
+                {["Черновик", "На согласовании", "Утверждено"].map((t, i) => (
+                  <span
+                    key={t}
+                    className={i < at ? "done" : i === at ? "now" : ""}
+                  >
+                    {t}
+                    {i < 2 && <i />}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-        <div>
-          {b.program_title} · {module.title}
-        </div>
-        <p className="text-sm text-slate-500">
-          Версия {version?.number} →{" "}
-          {final ? "версия " + final.number : "предложение"} ·{" "}
-          {b.mode === "llm"
-            ? "LLM · " + b.model
-            : b.mode === "mock"
-              ? "Тестовый провайдер"
-              : "Шаблонная рекомендация"}{" "}
-          · Спрос {b.count}/{b.sample} · {b.demo ? "Демо" : "Рынок"}
-        </p>
       </section>
       {summary.conflict && (
-        <section className="panel p-5">
-          <p role="alert">
+        <div className="note bad items-center" role="alert">
+          <span className="grow">
             Исходная программа или анализ изменились. Повторите анализ и
             подтвердите дефицит. При обновлении будет создан новый черновик,
             прежний сохранится в истории.
-          </p>
+          </span>
           {writable && (
-            <Button className="mt-3" onClick={rebase}>
+            <Button size="sm" onClick={rebase}>
               Обновить черновик
             </Button>
           )}
-        </section>
+        </div>
       )}
       <Metrics sim={sim} before={b.coverage} />
       {dirty && (preview.isFetching || debounced !== p) && (
-        <p role="status">Пересчитываем прогноз…</p>
+        <p role="status" className="text-xs text-slate-500">
+          Пересчитываем прогноз…
+        </p>
       )}
       {dirty && preview.error && (
-        <p role="alert">
+        <p role="alert" className="note bad">
           {preview.error.message}. Проверьте обязательные поля и сумму баллов.
           Показан сохранённый прогноз.
         </p>
       )}
       {!!sim.errors.length && (
-        <details
-          className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
-          open
-        >
+        <details className="note warn block" open>
           <summary className="cursor-pointer font-medium">
             Для согласования осталось исправить · {sim.errors.length}
           </summary>
@@ -286,149 +345,165 @@ function EditorView({
           </ul>
         </details>
       )}
-      <section className="panel grid min-w-0 gap-5 p-4 sm:p-5">
-        <div className="flex min-w-0 flex-wrap gap-1 border-b pb-3">
+      <section className="panel min-w-0 overflow-hidden">
+        <div className="tabs px-2" role="tablist">
           {Object.entries(tabs).map(([k, label]) => (
-            <Button
-              size="sm"
+            <button
               key={k}
-              variant={k === tab ? "default" : "ghost"}
+              role="tab"
+              aria-selected={k === tab}
               onClick={() => show(k)}
             >
               {label}
-            </Button>
+            </button>
           ))}
         </div>
-        {tab === "diff" && <Diff p={p} sim={sim} module={module} basis={b} />}
-        {(tab === "content" || tab === "hours") && (
-          <fieldset disabled={!editable || pending} className="min-w-0">
-            {tab === "content" ? (
-              <Editor {...controls} module={module} basis={b} />
-            ) : (
-              <Hours {...controls} optimize={() => save.mutate("optimize")} />
-            )}
-          </fieldset>
-        )}
-        {tab === "practice" &&
-          (sim.fields.practical_tasks ? (
-            <section className="grid gap-4">
-              <h2>{p.content.topic}</h2>
-              {[
-                ["Результат обучения", sim.fields.description],
-                ["План занятия", p.content.practice_plan],
-                ["Ресурсы", p.content.equipment.join(", ")],
-                ["Задание", sim.fields.practical_tasks],
-                ["Критерии проверки", sim.fields.assessment_criteria],
-              ].map(([label, value]) => (
-                <div key={label}>
-                  <b>{label}</b>
-                  <p className="mt-1 whitespace-pre-line">{value}</p>
-                </div>
-              ))}
-              <b>Ожидаемые действия</b>
-              <ol className="list-decimal pl-5">
-                {p.content.actions.map((a, i) => (
-                  <li key={i}>{a}</li>
+        <div className="min-w-0 p-4 sm:p-5">
+          {tab === "diff" && <Diff p={p} sim={sim} module={module} basis={b} />}
+          {(tab === "content" || tab === "hours") && (
+            <fieldset disabled={!editable || pending} className="min-w-0">
+              {tab === "content" ? (
+                <Editor {...controls} module={module} basis={b} />
+              ) : (
+                <Hours {...controls} optimize={() => save.mutate("optimize")} />
+              )}
+            </fieldset>
+          )}
+          {tab === "practice" &&
+            (sim.fields.practical_tasks ? (
+              <section className="grid max-w-3xl gap-4 text-[13.5px]">
+                <h2>{p.content.topic}</h2>
+                {[
+                  ["Результат обучения", sim.fields.description],
+                  ["План занятия", p.content.practice_plan],
+                  ["Ресурсы", p.content.equipment.join(", ")],
+                  ["Задание", sim.fields.practical_tasks],
+                  ["Критерии проверки", sim.fields.assessment_criteria],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <div className="field-label">{label}</div>
+                    <p className="whitespace-pre-line">{value}</p>
+                  </div>
                 ))}
-              </ol>
-              {p.content.rubric.map((r, i) => (
-                <div
-                  key={i}
-                  className="flex justify-between gap-2 border-t pt-2"
-                >
-                  {r.label}
-                  <b>{r.points}/100</b>
+                <div>
+                  <div className="field-label">Ожидаемые действия</div>
+                  <ol className="list-decimal pl-5">
+                    {p.content.actions.map((a, i) => (
+                      <li key={i}>{a}</li>
+                    ))}
+                  </ol>
                 </div>
-              ))}
-              <p className="text-sm text-slate-500">
-                Шаблон симуляции не назначен. Задание доступно для проверки
-                методистом.
+                <div className="overflow-hidden rounded-md border">
+                  {p.content.rubric.map((r, i) => (
+                    <div
+                      key={i}
+                      className="flex justify-between gap-2 border-t px-3 py-2 first:border-0"
+                    >
+                      {r.label}
+                      <b className="num">{r.points}/100</b>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-slate-500">
+                  Шаблон симуляции не назначен. Задание доступно для проверки
+                  методистом.
+                </p>
+              </section>
+            ) : (
+              <p className="text-slate-500">
+                Изменение не добавляет практическую работу.
               </p>
-            </section>
-          ) : (
-            <p>Изменение не добавляет практическую работу.</p>
-          ))}
-        {tab === "history" && (
-          <section className="grid gap-3">
-            <h2>История согласования</h2>
-            {item.history.map((e, i) => (
-              <div className="border-l-2 border-teal-500 pl-3" key={i}>
-                <b>{states[e.action]}</b>
-                <div className="text-xs text-slate-500" title={e.user}>
-                  {when(e.at)} ·{" "}
-                  {e.user === item.author_id ? "Автор" : "Эксперт"}{" "}
-                  {e.user.slice(0, 8)}
-                </div>
-                {e.comment && <p className="mt-1">{e.comment}</p>}
-              </div>
             ))}
-          </section>
-        )}
+          {tab === "history" && (
+            <ol className="grid max-w-2xl gap-3">
+              {item.history.map((e, i) => (
+                <li className="quote" key={i}>
+                  <b>{states[e.action]}</b>
+                  <div className="text-xs text-slate-500" title={e.user}>
+                    {when(e.at)} ·{" "}
+                    {e.user === item.author_id ? "Автор" : "Эксперт"}{" "}
+                    {e.user.slice(0, 8)}
+                  </div>
+                  {e.comment && <p className="mt-1">{e.comment}</p>}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       </section>
       {active && (
-        <section className="panel grid gap-3 p-5">
+        <section className="actionbar">
           {!dirty && (
-            <label>
-              Комментарий эксперта
+            <label className="min-w-60 grow">
+              <span className="sr-only">Комментарий эксперта</span>
               <textarea
-                rows={2}
+                rows={1}
                 maxLength={2000}
+                aria-label="Комментарий эксперта"
+                placeholder="Комментарий эксперта…"
                 value={comment}
                 onChange={(e) => write(e.target.value)}
               />
             </label>
           )}
-          <div className="flex flex-wrap gap-2">
-            {dirty ? (
-              <>
-                <Button disabled={pending} onClick={() => save.mutate("save")}>
-                  Сохранить черновик
-                </Button>
-                <Button variant="outline" onClick={() => set(item.proposal)}>
-                  Отменить правки
-                </Button>
-              </>
-            ) : (
-              <>
-                {editable && (
+          {dirty ? (
+            <>
+              <span className="grow text-[13px] text-slate-600">
+                Есть несохранённые правки
+              </span>
+              <Button variant="ghost" onClick={() => set(item.proposal)}>
+                Отменить правки
+              </Button>
+              <Button disabled={pending} onClick={() => save.mutate("save")}>
+                Сохранить черновик
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="outline"
+                disabled={!comment.trim() || pending}
+                onClick={() => save.mutate("comment")}
+              >
+                Добавить комментарий
+              </Button>
+              {status === "pending_review" && (
+                <>
                   <Button
-                    disabled={pending || !!sim.errors.length}
-                    onClick={() => save.mutate("submit")}
+                    variant="ghost"
+                    className="text-destructive"
+                    disabled={pending}
+                    onClick={() => ask("reject")}
                   >
-                    На согласование
+                    Отклонить
                   </Button>
-                )}
-                {status === "pending_review" && (
-                  <>
-                    <Button disabled={pending} onClick={() => ask("approve")}>
-                      Утвердить
-                    </Button>
-                    <Button
-                      variant="outline"
-                      disabled={pending}
-                      onClick={() => save.mutate("request_changes")}
-                    >
-                      Вернуть на доработку
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      disabled={pending}
-                      onClick={() => ask("reject")}
-                    >
-                      Отклонить
-                    </Button>
-                  </>
-                )}
+                  <Button
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() => save.mutate("request_changes")}
+                  >
+                    Вернуть на доработку
+                  </Button>
+                  <Button disabled={pending} onClick={() => ask("approve")}>
+                    Утвердить
+                  </Button>
+                </>
+              )}
+              {editable && (
                 <Button
-                  variant="outline"
-                  disabled={!comment.trim() || pending}
-                  onClick={() => save.mutate("comment")}
+                  disabled={pending || !!sim.errors.length}
+                  title={
+                    sim.errors.length
+                      ? "Сначала исправьте замечания проверки"
+                      : undefined
+                  }
+                  onClick={() => save.mutate("submit")}
                 >
-                  Добавить комментарий
+                  На согласование
                 </Button>
-              </>
-            )}
-          </div>
+              )}
+            </>
+          )}
         </section>
       )}
       {(save.error || download.error) && (
@@ -457,6 +532,7 @@ function EditorView({
               Отмена
             </Button>
             <Button
+              variant={confirm === "approve" ? "default" : "destructive"}
               disabled={pending}
               onClick={() =>
                 confirm === "leave" ? back() : save.mutate(confirm)

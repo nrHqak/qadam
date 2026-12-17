@@ -5,10 +5,13 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
   ArrowRight,
+  ChevronRight,
   GitPullRequest,
   History,
   CheckCircle2,
+  CircleDot,
 } from "lucide-react";
+import { param } from "@/lib/hooks";
 import { request, pipeline } from "@/lib/api";
 import { pct, score } from "@/lib/analysis";
 import {
@@ -34,14 +37,14 @@ function Evidence({ gap }: { gap: Gap }) {
   return (
     <div className="grid gap-3 text-sm">
       {gap.market.map((m, i) => (
-        <div key={i} className="border-l-2 border-teal-600 pl-3">
+        <div key={i} className="quote">
           <b>
             [{i + 1}] {m.employer}
           </b>{" "}
           · {m.title}{" "}
           {m.source_url && (
             <a
-              className="text-primary"
+              className="text-link"
               target="_blank"
               rel="noreferrer"
               href={m.source_url}
@@ -101,7 +104,7 @@ function Generate({
           <p>{gap.reason}</p>
           <Evidence gap={gap} />
           {gap.curriculum.map((c, i) => (
-            <div className="rounded-lg bg-slate-50 p-3" key={i}>
+            <div className="quote program" key={i}>
               <b>{c.module_name}</b>
               {c.quotes.map((q, j) => (
                 <p key={j}>
@@ -188,14 +191,14 @@ function Generate({
               name="qualification"
               maxLength={250}
               defaultValue={gap.qualification ?? ""}
-              placeholder="Уточните перед согласованием"
+              placeholder="Уточните перед согласованием…"
             />
           </label>
           <label>
             Доступные ресурсы
             <textarea
               name="equipment"
-              placeholder="По одному на строку"
+              placeholder="По одному на строку…"
               rows={2}
             />
           </label>
@@ -242,7 +245,7 @@ function VersionView({
         <>
           <h2>{v.snapshot.title}</h2>
           {v.snapshot.modules.map((m) => (
-            <details key={m.id} className="rounded-lg border p-4">
+            <details key={m.id} className="unit">
               <summary className="cursor-pointer font-medium">
                 {m.title} · {m.total_hours ?? "—"} ч
               </summary>
@@ -279,7 +282,7 @@ function VersionView({
                 <b>{task.scenario_title}</b>
                 <p>{task.scenario_description}</p>
                 <Link
-                  className="text-primary font-medium"
+                  className="text-link"
                   href={"/interview?version=" + id + "&index=" + i}
                 >
                   Создать собеседование
@@ -304,9 +307,7 @@ export default function Curriculum({ pid, writable }: Props) {
   const [version, see] = useState("");
   const [current, open] = useState("");
   const [old, rebase] = useState<Summary>();
-  const [focus] = useState(() =>
-    new URLSearchParams(window.location.search).get("result"),
-  );
+  const [focus] = useState(() => param("result"));
   if (data.error) return <p role="alert">{data.error.message}</p>;
   if (!data.data) return <Loading />;
   const { changes, versions, candidates } = data.data;
@@ -347,42 +348,47 @@ export default function Curriculum({ pid, writable }: Props) {
     );
   return (
     <>
-      <div className="flex flex-wrap gap-2">
+      <div className="tabs" role="tablist" aria-label="Разделы учебных модулей">
         {tabs.map(({ key, title, n, Icon }) => (
-          <Button
+          <button
             key={key}
-            variant={view === key ? "default" : "outline"}
+            role="tab"
+            aria-selected={view === key}
             onClick={() => browse(key)}
           >
             <Icon />
             {title} · {n}
-          </Button>
+          </button>
         ))}
       </div>
       {old && (
-        <div className="panel p-4">
-          Выберите повторно подтверждённый дефицит для обновления черновика.{" "}
-          <Button variant="link" onClick={() => rebase(undefined)}>
+        <div className="note warn items-center">
+          Выберите повторно подтверждённый дефицит, чтобы обновить черновик «
+          {old.name}».
+          <Button
+            size="sm"
+            variant="ghost"
+            className="ml-auto"
+            onClick={() => rebase(undefined)}
+          >
             Отменить
           </Button>
         </div>
       )}
       {view === "gaps" && (
         <section className="panel overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <div className="panel-head">
             <h2>Подтверждённые дефициты</h2>
             <Link className="text-link" href="/analysis">
-              К анализу <ArrowRight size={16} />
+              К анализу компетенций <ArrowRight />
             </Link>
           </div>
           {!filtered.length ? (
-            <div className="grid justify-items-center gap-4 border-t px-5 py-10 text-center">
-              <i className="square tone0">
-                <BookOpen />
-              </i>
-              <h2>Для рекомендаций нужен подтверждённый дефицит</h2>
-              <p className="max-w-lg text-sm text-slate-500">
-                Выберите программу в анализе компетенций, проверьте цитаты и
+            <div className="empty">
+              <BookOpen size={28} />
+              <h2>Рекомендации появятся после подтверждения дефицита</h2>
+              <p>
+                В анализе компетенций выберите программу, проверьте цитаты и
                 подтвердите сопоставление с известным покрытием ниже 100%.
               </p>
               <Button variant="outline" asChild>
@@ -394,35 +400,35 @@ export default function Curriculum({ pid, writable }: Props) {
               <article
                 key={g.result_id}
                 className={
-                  "grid items-center gap-4 border-t p-5 md:grid-cols-[1fr_auto] " +
-                  (focus === g.result_id ? "bg-teal-50/60" : "")
+                  "gap-row" + (focus === g.result_id ? " focused" : "")
                 }
               >
-                <div className="grid min-w-0 gap-2 wrap-anywhere">
-                  <span className="text-xs text-slate-500">
-                    {g.demo ? "Демо" : "Рынок"} · {when(g.created)} ·{" "}
-                    {g.program_title}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2>{g.name}</h2>
-                    <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">
-                      Приоритет {score(g.gap)}
-                    </span>
-                  </div>
-                  <p>{g.reason}</p>
-                  <div className="text-xs text-slate-500">
+                <span
+                  className={"gap-score " + (g.gap >= 0.5 ? "critical" : "")}
+                  title="Приоритет из 100"
+                >
+                  {score(g.gap)}
+                </span>
+                <div className="grid min-w-0 gap-1 wrap-anywhere">
+                  <h2>{g.name}</h2>
+                  <p className="text-[13px] text-slate-700">{g.reason}</p>
+                  <p className="text-xs text-slate-500">
                     Спрос {pct(g.demand)} · Покрытие {pct(g.coverage)} ·{" "}
-                    {g.curriculum[0]?.module_name ?? "Модуль выбирает методист"}
-                  </div>
-                  <details className="text-sm">
-                    <summary className="mb-2 cursor-pointer text-primary">
-                      Основания
+                    {g.curriculum[0]?.module_name ?? "Модуль выбирает методист"}{" "}
+                    · {g.program_title} · {g.demo ? "Демо" : "Рынок"},{" "}
+                    {when(g.created)}
+                  </p>
+                  <details className="text-[13px]">
+                    <summary className="text-link cursor-pointer">
+                      Основания · {g.market.length}
                     </summary>
-                    <Evidence gap={g} />
+                    <div className="mt-2">
+                      <Evidence gap={g} />
+                    </div>
                   </details>
                 </div>
                 {writable && (
-                  <Button onClick={() => select(g)}>
+                  <Button size="sm" onClick={() => select(g)}>
                     Подготовить изменение <ArrowRight />
                   </Button>
                 )}
@@ -432,69 +438,101 @@ export default function Curriculum({ pid, writable }: Props) {
         </section>
       )}
       {view === "changes" && (
-        <section className="panel">
-          <h2 className="p-5">Предложения и согласование</h2>
-          {!changes.length && (
-            <p className="border-t p-5 text-slate-500">
-              Создайте черновик из подтверждённого дефицита.
+        <section className="panel overflow-hidden">
+          <div className="panel-head">
+            <h2>Предложения и согласование</h2>
+          </div>
+          {!changes.length ? (
+            <p className="px-4 py-6 text-[13px] text-slate-500">
+              Предложений пока нет. Создайте черновик из подтверждённого
+              дефицита на вкладке «Рекомендации».
             </p>
+          ) : (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Компетенция и модуль</th>
+                    <th>Статус</th>
+                    <th className="hide-sm">Обновлено</th>
+                    <th aria-label="Открыть" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {changes.map((c) => (
+                    <tr key={c.id} className="row" onClick={() => open(c.id)}>
+                      <td>
+                        <button className="job">{c.name}</button>
+                        <span className="block text-xs text-slate-500">
+                          {c.module}
+                        </span>
+                      </td>
+                      <td>
+                        <span
+                          className={"tag " + (c.conflict ? "bad" : c.status)}
+                        >
+                          {c.conflict ? "Конфликт версии" : states[c.status]}
+                        </span>
+                      </td>
+                      <td className="hide-sm num whitespace-nowrap text-slate-500">
+                        {when(c.updated_at)}
+                      </td>
+                      <td className="w-8 text-slate-400">
+                        <ChevronRight size={16} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
-          {changes.map((c) => (
-            <button
-              className="flex w-full flex-wrap items-center justify-between gap-3 border-t p-5 text-left hover:bg-slate-50"
-              key={c.id}
-              onClick={() => open(c.id)}
-            >
-              <span>
-                <b>{c.name}</b>
-                <span className="mt-1 block text-sm text-slate-500">
-                  {c.module} · {when(c.updated_at)}
-                </span>
-              </span>
-              <span className="flex items-center gap-2 text-primary">
-                {c.conflict ? "Конфликт версии" : states[c.status]}
-                <ArrowRight size={16} />
-              </span>
-            </button>
-          ))}
         </section>
       )}
       {view === "versions" && (
-        <section className="panel">
-          <h2 className="p-5">Версии образовательных программ</h2>
+        <section className="panel overflow-hidden">
+          <div className="panel-head">
+            <h2>Версии образовательных программ</h2>
+          </div>
           {!versions.length && (
-            <p className="border-t p-5 text-slate-500">
+            <p className="px-4 py-6 text-[13px] text-slate-500">
               Исходная версия сохранится при создании первого черновика.
             </p>
           )}
-          {versions.map((v) => {
-            const c = changes.find((c) => c.approved_version_id === v.id);
-            return (
-              <div
-                key={v.id}
-                className="flex flex-wrap items-center gap-4 border-t p-5"
-              >
-                <CheckCircle2 size={18} className="text-primary" />
-                <div className="mr-auto">
-                  <b>
-                    Версия {v.number} · {v.title}
-                  </b>
-                  <div className="text-xs text-slate-500">
-                    {when(v.created_at)} ·{" "}
-                    {c ? "Утверждена" : "Исходный снимок"}
+          <ol className="timeline">
+            {versions.map((v) => {
+              const c = changes.find((c) => c.approved_version_id === v.id);
+              return (
+                <li key={v.id}>
+                  {c ? (
+                    <CheckCircle2 size={17} className="text-teal-500" />
+                  ) : (
+                    <CircleDot size={17} className="text-slate-400" />
+                  )}
+                  <div className="mr-auto min-w-0">
+                    <b className="font-medium">
+                      Версия {v.number} · {v.title}
+                    </b>
+                    <div className="text-xs text-slate-500">
+                      {when(v.created_at)} ·{" "}
+                      {c ? "Утверждена: " + c.name : "Исходный снимок"}
+                    </div>
                   </div>
-                </div>
-                <Button variant="outline" onClick={() => see(v.id)}>
-                  Содержание
-                </Button>
-                {c && (
-                  <Button onClick={() => open(c.id)}>
-                    Изменения и экспорт
+                  <Button size="sm" variant="outline" onClick={() => see(v.id)}>
+                    Содержание
                   </Button>
-                )}
-              </div>
-            );
-          })}
+                  {c && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => open(c.id)}
+                    >
+                      Изменения и экспорт
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
         </section>
       )}
       {version && (

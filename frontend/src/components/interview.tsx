@@ -10,6 +10,7 @@ import {
   Plus,
   FlaskConical,
 } from "lucide-react";
+import { param } from "@/lib/hooks";
 import { request, api } from "@/lib/api";
 import { when } from "@/lib/curriculum";
 import type { Assignment, Options, Context, Attempt } from "@/lib/interview";
@@ -29,8 +30,8 @@ function typeLabel(c: Context) {
 }
 export function Background({ c }: { c: Context }) {
   return (
-    <details className="text-sm text-slate-600">
-      <summary className="cursor-pointer font-medium text-primary">
+    <details className="ctx-details text-[13px] text-slate-600">
+      <summary className="text-link cursor-pointer">
         {c.sources.length
           ? "Условия и источники · " + c.sources.length
           : "Условия задания"}
@@ -49,7 +50,7 @@ export function Background({ c }: { c: Context }) {
           <p>Критерии задания · {c.criteria.join(", ")}</p>
         )}
         {c.sources.map((s, i) => (
-          <div key={i} className="border-l-2 pl-3">
+          <div key={i} className="quote">
             <b>{[s.title, s.employer].filter(Boolean).join(" · ")}</b>
             <p>«{s.quote}»</p>
             {s.url && /^https?:\/\//i.test(s.url) && (
@@ -57,7 +58,7 @@ export function Background({ c }: { c: Context }) {
                 href={s.url}
                 rel="noreferrer"
                 target="_blank"
-                className="text-primary"
+                className="text-link"
               >
                 К вакансии ↗
               </a>
@@ -91,7 +92,7 @@ function Setup({
     return (
       <p>
         В этом проекте пока нет заданий из утверждённых версий.{" "}
-        <Link className="text-primary" href="/curriculum">
+        <Link className="text-link" href="/curriculum">
           Перейти к учебным модулям
         </Link>
       </p>
@@ -176,12 +177,11 @@ export default function Interview({
   const account = useQuery({ queryKey: ["me"], queryFn: api.me });
   const storage = "qadam-attempt-" + account.data?.id + "-" + pid;
   const [sid, setId] = useState(() => sessionStorage.getItem(storage) || "");
-  const [setup, open] = useState(() => {
-    const url = new URLSearchParams(window.location.search);
-    return writable && url.has("version")
-      ? url.get("version") + "/" + url.get("index")
-      : null;
-  });
+  const [setup, open] = useState(() =>
+    writable && param("version")
+      ? param("version") + "/" + param("index")
+      : null,
+  );
   const list = useQuery({
     queryKey: ["interviews", pid],
     queryFn: () => request<Assignment[]>(root + "assignments"),
@@ -231,9 +231,9 @@ export default function Interview({
   if (sid && setup === null)
     return (
       <>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="ctxbar">
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={() => {
               start.reset();
@@ -244,8 +244,11 @@ export default function Interview({
             Все собеседования
           </Button>
           {attempt && (
-            <div className="grow font-medium">
-              {attempt.context.skill} · {typeLabel(attempt.context)}
+            <div className="grid min-w-0 grow">
+              <b className="truncate text-[14px]">{attempt.context.title}</b>
+              <span className="truncate text-xs text-slate-500">
+                {attempt.context.skill} · {typeLabel(attempt.context)}
+              </span>
             </div>
           )}
           {attempt && <Background c={attempt.context} />}
@@ -267,17 +270,15 @@ export default function Interview({
     );
   return (
     <>
-      <section className="panel flex flex-wrap items-center gap-3 p-5">
-        <div className="grow">
-          <h2>Практические задания</h2>
-          <p className="mt-1 text-slate-500">
-            {writable
-              ? "Назначайте задания из утверждённых версий программ."
-              : "Выберите задание, чтобы начать или продолжить попытку."}
-          </p>
-        </div>
+      <div className="toolbar">
+        <p className="grow text-[13px] text-slate-600">
+          {writable
+            ? "Назначайте практические задания из утверждённых версий программ."
+            : "Выберите задание, чтобы начать или продолжить попытку."}
+        </p>
         {options.data?.demo && (
           <Button
+            size="sm"
             variant="outline"
             disabled={creation.isPending}
             onClick={() => creation.mutate({ demo: true })}
@@ -288,6 +289,7 @@ export default function Interview({
         )}
         {writable && (
           <Button
+            size="sm"
             onClick={() => {
               creation.reset();
               open("");
@@ -297,41 +299,74 @@ export default function Interview({
             Создать собеседование
           </Button>
         )}
-      </section>
+      </div>
       {error && setup === null && <p role="alert">{error.message}</p>}
       {list.isLoading ? (
         <Loading />
       ) : list.data?.length === 0 ? (
-        <div className="panel grid justify-items-center gap-3 p-10 text-center text-slate-500">
-          <CircuitBoard size={40} className="text-primary" />
-          <h2 className="text-slate-800">Пока нет назначений</h2>
-          {options.data?.demo && (
-            <p>
-              Демостенд позволяет пройти диагностику конвейера без привязки к
-              программе и вакансиям.
-            </p>
+        <section className="panel empty">
+          <CircuitBoard size={30} />
+          <h2>Пока нет назначений</h2>
+          <p>
+            {writable
+              ? "Создайте собеседование из практической работы утверждённой версии программы."
+              : "Когда преподаватель назначит задание, оно появится здесь."}
+            {options.data?.demo &&
+              " Демостенд позволяет пройти диагностику конвейера без привязки к программе и вакансиям."}
+          </p>
+          {writable && (
+            <Link className="text-link" href="/curriculum">
+              К версиям программ <ArrowRight />
+            </Link>
           )}
-        </div>
+        </section>
       ) : (
-        list.data?.map((a) => {
-          const c = a.context,
-            Icon = c.template ? CircuitBoard : MessagesSquare;
-          return (
-            <section key={a.id} className="panel grid gap-3 p-5">
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="rounded-xl bg-teal-50 p-3 text-primary">
+        <section className="panel overflow-hidden">
+          {list.data?.map((a) => {
+            const c = a.context,
+              Icon = c.template ? CircuitBoard : MessagesSquare;
+            const done = a.sessions.filter((s) => s.status === "completed");
+            return (
+              <article key={a.id} className="assignment">
+                <i className={c.template ? "kind lab" : "kind"}>
                   <Icon />
-                </div>
-                <div className="min-w-0 grow">
-                  <p className="text-xs font-medium text-primary">
-                    {typeLabel(c)}
-                  </p>
+                </i>
+                <div className="grid min-w-0 gap-1">
                   <h2>{c.title}</h2>
+                  <p className="text-[13px] text-slate-600">
+                    {c.skill} · {typeLabel(c)}
+                    {c.module && " · " + c.module + " · v" + c.version}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {a.mine ? "Для себя" : "Студент: " + a.student} · попыток{" "}
+                    {a.sessions.length}
+                  </p>
+                  <Background c={c} />
+                  {done.length > 0 && (
+                    <div className="flex flex-wrap gap-x-4 gap-y-1">
+                      {done.map((s) => (
+                        <button
+                          key={s.id}
+                          className="text-link"
+                          onClick={() => show(s.id)}
+                        >
+                          Результат · {when(s.created_at)} →
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 {a.mine && (
                   <Button
                     disabled={start.isPending}
                     onClick={() => start.mutate(a.id)}
+                    variant={
+                      a.sessions.some((s) => s.status === "active")
+                        ? "default"
+                        : a.sessions.length
+                          ? "outline"
+                          : "default"
+                    }
                   >
                     {a.sessions.some((s) => s.status === "active")
                       ? "Продолжить"
@@ -341,26 +376,10 @@ export default function Interview({
                     <ArrowRight />
                   </Button>
                 )}
-              </div>
-              <p>
-                {c.skill} · {a.student}{" "}
-                {c.module && " · " + c.module + " · v" + c.version}
-              </p>
-              <Background c={c} />
-              {a.sessions
-                .filter((s) => s.status === "completed")
-                .map((s) => (
-                  <button
-                    key={s.id}
-                    className="border-t pt-3 text-left text-primary"
-                    onClick={() => show(s.id)}
-                  >
-                    Результат · {when(s.created_at)} →
-                  </button>
-                ))}
-            </section>
-          );
-        })
+              </article>
+            );
+          })}
+        </section>
       )}
       {setup !== null && (
         <Modal title="Создать собеседование" close={close}>

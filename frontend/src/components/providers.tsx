@@ -5,6 +5,8 @@ import { supabase } from "@/lib/api";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { LoaderCircle } from "lucide-react";
+import Link from "next/link";
+import { Logo } from "./logo";
 
 export const Selection = createContext<{
   college: string;
@@ -76,10 +78,10 @@ function SessionScope({
     </QueryClientProvider>
   );
 }
-export function Loading() {
+export function Loading({ label = "Загрузка…" }: { label?: string }) {
   return (
     <div className="center" role="status">
-      <LoaderCircle className="animate-spin text-primary" /> Загрузка…
+      <LoaderCircle className="animate-spin text-teal-500" size={18} /> {label}
     </div>
   );
 }
@@ -87,9 +89,18 @@ function Login() {
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   return (
-    <main className="center min-h-screen">
+    <main className="login">
+      <section className="login-side">
+        <Link href="/" aria-label="Qadam — на главную">
+          <Logo tone="light" />
+        </Link>
+        <p>
+          Вакансии региона, дефициты компетенций и практические собеседования в
+          одном рабочем пространстве колледжа.
+        </p>
+      </section>
       <form
-        className="panel grid w-full max-w-sm gap-5 p-8"
+        className="login-form"
         onSubmit={async (e) => {
           e.preventDefault();
           const form = new FormData(e.currentTarget);
@@ -108,6 +119,9 @@ function Login() {
         }}
       >
         <h1>Вход в Qadam</h1>
+        <p className="muted">
+          Используйте учётную запись, выданную администратором колледжа.
+        </p>
         <label>
           Электронная почта
           <Input type="email" name="email" autoComplete="email" required />
@@ -122,9 +136,11 @@ function Login() {
           />
         </label>
         {error && (
-          <p role="alert">Не удалось войти. Проверьте данные и подключение.</p>
+          <p role="alert">
+            Не удалось войти. Проверьте почту, пароль и подключение к сети.
+          </p>
         )}
-        <Button disabled={busy}>Войти</Button>
+        <Button disabled={busy}>{busy ? "Вход…" : "Войти"}</Button>
       </form>
     </main>
   );

@@ -464,33 +464,39 @@ export function Diff({
         {kinds[p.kind]} · {p.content.topic}
       </h2>
       <p>{p.content.rationale}</p>
-      <div className="grid gap-3 md:grid-cols-2">
-        <div className="grid content-start gap-2 rounded-lg bg-slate-50 p-4">
-          <b>Было · {module.title}</b>
-          {lines.map(
-            ([label, value, next]) =>
-              next && (
-                <div key={label}>
-                  <p className="text-xs text-slate-500">{label}</p>
-                  <p className="whitespace-pre-line">{value || "—"}</p>
-                </div>
-              ),
+      <div className="diff">
+        <div className="before">
+          <h4>Было · {module.title}</h4>
+          {lines.some(([, value, next]) => next && value) ? (
+            lines.map(
+              ([label, value, next]) =>
+                next && (
+                  <div key={label}>
+                    <p className="text-xs text-slate-500">{label}</p>
+                    <p className="whitespace-pre-line">{value || "—"}</p>
+                  </div>
+                ),
+            )
+          ) : (
+            <p className="text-slate-500">
+              Этих элементов в модуле не было, изменение их добавляет.
+            </p>
           )}
         </div>
-        <div className="grid content-start gap-2 rounded-lg bg-teal-50 p-4">
-          <b>
+        <div className="after">
+          <h4>
             {p.kind === "new_module" ? "Новый модуль" : "Предлагается"} ·{" "}
             {p.kind === "new_module" ? p.content.topic : module.title}
-          </b>
+          </h4>
           {lines.map(
             ([label, prev, value]) =>
               value && (
                 <div key={label}>
-                  <p className="text-xs text-teal-800">{label}</p>
-                  <p className="whitespace-pre-line">
-                    {label === "Тема" && prev ? prev + "\n" : ""}
-                    {value}
-                  </p>
+                  <p className="text-xs text-slate-500">{label}</p>
+                  {label === "Тема" && prev && (
+                    <p className="whitespace-pre-line">{prev}</p>
+                  )}
+                  <ins>{value}</ins>
                 </div>
               ),
           )}
@@ -527,14 +533,18 @@ export function Diff({
                 </td>
                 <td>{t.before}</td>
                 <td>{t.after}</td>
-                <td>
+                <td className="num">
                   <span
                     className={
-                      t.after < t.before ? "text-rose-700" : "text-teal-700"
+                      t.after < t.before
+                        ? "text-clay"
+                        : t.after > t.before
+                          ? "text-teal-600"
+                          : "text-slate-400"
                     }
                   >
-                    {t.after > t.before ? "+" : ""}
-                    {t.after - t.before}
+                    {t.after > t.before ? "+" : t.after < t.before ? "−" : ""}
+                    {Math.abs(t.after - t.before)}
                   </span>
                 </td>
               </tr>
@@ -544,7 +554,7 @@ export function Diff({
       </div>
       <h2>Доказательства</h2>
       {basis.market.map((m, i) => (
-        <div className="border-l-2 border-teal-500 pl-3" key={i}>
+        <div className="quote" key={i}>
           <b>
             [{i + 1}] {m.employer}
           </b>{" "}
@@ -554,7 +564,7 @@ export function Diff({
               href={m.source_url}
               target="_blank"
               rel="noreferrer"
-              className="text-primary"
+              className="text-link"
             >
               Источник ↗
             </a>
@@ -567,7 +577,7 @@ export function Diff({
         </div>
       ))}
       {basis.module_quotes.map((q, i) => (
-        <div className="border-l-2 pl-3" key={i}>
+        <div className="quote program" key={i}>
           {q.location} · «{q.quote}»
         </div>
       ))}
