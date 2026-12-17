@@ -308,3 +308,107 @@ def test_allocations_persist_and_review_again(client, gap, db):
 
 def decision_review(client, mid):
     return client.post("matches/" + mid + "/review", json={"status": "confirmed"})
+
+
+def test_interview_from_version(client, db, gap):
+    from uuid import uuid4
+
+    from test_interviews import begin, post, start
+
+    from app.models import Profile
+
+    path, d = generate(client, gap)
+    assert client.put(path, json=valid(d)).status_code == 200
+    decision(client, path, 2, "submit")
+    vid = decision(client, path, 3, "approve").json()["approved_version_id"]
+    p = gap[0].removesuffix("/curriculum")
+    route = p + "/interview-assignments"
+    student, other = uuid4(), uuid4()
+    for who in [student, other]:
+        db.add(Profile(id=who, name="Студент"))
+        db.flush()
+        db.add(Member(user_id=who, college_id=DEMO_COLLEGE, role="student"))
+    db.commit()
+    opt = client.get(p + "/interview-options").json()
+    assert len(opt["students"]) >= 2
+    ctx = opt["tasks"][0]["context"]
+    assert (
+        ctx["template"] == "plc_conveyor_diagnostics"
+        and ctx["sources"]
+        and ctx["outcome_id"]
+    )
+    assert ctx["module_id"] == gap[1]["module_id"] and ctx["version"] == 2
+    body = {"version_id": vid, "student_id": str(student)}
+    aid = client.post(route, json=body).json()["id"]
+    assert client.post(f"interview-assignments/{aid}/sessions").status_code == 404
+    app.dependency_overrides[identity] = lambda: student
+    assert (
+        client.get(p).status_code == 404
+        and client.post(route, json=body).status_code == 404
+    )
+    assert client.get("projects").json()[0]["id"] == p.split("/")[-1]
+    url = start(client, aid)
+    begin(client, url)
+    app.dependency_overrides[identity] = lambda: other
+    assert client.get("projects").json() == [] and client.get(route).json() == []
+    assert client.get(url).status_code == 404
+    assert (
+        client.post(
+            url + "/messages", json={"revision": 2, "text": "чужой"}
+        ).status_code
+        == 404
+    )
+    app.dependency_overrides[identity] = lambda: DEMO_USER
+    assert client.get(url).status_code == 404
+    app.dependency_overrides[identity] = lambda: student
+    post(client, url, text="план")
+    post(client, url, text="вывод", intent="conclude")
+    post(client, url, text="без доказательств", intent="diagnose", zone="link")
+    post(client, url, "complete", text="вывод", zone="sensor")
+    app.dependency_overrides[identity] = lambda: other
+    assert client.get(url + "/assessment").status_code == 404
+    app.dependency_overrides[identity] = lambda: DEMO_USER
+    mark = {"points": 10, "note": "Нет ссылок"}
+    graded = client.post(url + "/assessment/review", json=mark).json()
+    assert graded["reviewed"] and graded["assessed_max"] == 100
+    assert client.post(url + "/assessment/review", json=mark).status_code == 409
+
+
+def test_text_interview_without_supported_equipment(client, gap):
+    from test_interviews import begin, post, start
+
+    path, item = generate(client, gap)
+    change = valid(item)
+    change["proposal"]["content"]["assignment"] = (
+        "Диагностировать ПЛК насосной установки и обосновать вывод."
+    )
+    assert client.put(path, json=change).status_code == 200
+    decision(client, path, 2, "submit")
+    vid = decision(client, path, 3, "approve").json()["approved_version_id"]
+    prefix = gap[0].removesuffix("/curriculum")
+    task = client.post(
+        prefix + "/interview-assignments", json={"version_id": vid, "level": "advanced"}
+    ).json()
+    assert task["context"]["template"] is None
+    url = start(client, task["id"])
+    begin(client, url)
+    assert (
+        client.post(
+            url + "/events",
+            json={
+                "action": "measure",
+                "component": "B1",
+                "request_id": str(uuid4()),
+                "revision": 2,
+            },
+        ).status_code
+        == 409
+    )
+    post(client, url, text="Проверю условия запуска")
+    post(client, url, text="Сравню наблюдения", intent="conclude")
+    post(client, url, text="Недостаточно данных", intent="diagnose")
+    completed = post(client, url, "complete", text="Потребуется замена прибора")
+    assert completed["events"] == [] and completed["template_version"] is None
+    report = client.get(url + "/assessment").json()
+    assert report["assessed_max"] == 0 and report["solution"] is None
+    assert all(item["points"] is None for item in report["criteria"].values())

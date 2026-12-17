@@ -120,6 +120,7 @@ export function Shell({
   const [help, setHelp] = useState(false);
   const { choose, collapsed, setCollapsed } = useContext(Selection);
   function nav(key: Page) {
+    if (college.role === "student" && key !== "interview") return null;
     const Icon = icons[key];
     const title = key === "programs" ? "Программы" : pages[key];
     return (
@@ -168,7 +169,7 @@ export function Shell({
         ))}
       </MenuList>
       <nav aria-label="Навигация">
-        <small>Проект</small>
+        {college.role !== "student" && <small>Проект</small>}
         {nav("dashboard")}
         {nav("market")}
         {nav("programs")}
@@ -259,12 +260,14 @@ export function Shell({
                 {project?.id === p.id && <Check />}
               </Option>
             ))}
-            <Option asChild>
-              <Link href="/settings">
-                <Settings />
-                Управление проектами
-              </Link>
-            </Option>
+            {college.role !== "student" && (
+              <Option asChild>
+                <Link href="/settings">
+                  <Settings />
+                  Управление проектами
+                </Link>
+              </Option>
+            )}
           </MenuList>
           <div className="grow" />
           {account.demo && (
@@ -300,12 +303,14 @@ export function Shell({
               </button>
             }
           >
-            <Option asChild>
-              <Link href="/settings">
-                <Settings />
-                Настройки
-              </Link>
-            </Option>
+            {college.role !== "student" && (
+              <Option asChild>
+                <Link href="/settings">
+                  <Settings />
+                  Настройки
+                </Link>
+              </Option>
+            )}
             {supabase && (
               <Option onSelect={() => void supabase?.auth.signOut()}>
                 <LogOut />

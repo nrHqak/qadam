@@ -8,7 +8,7 @@ export type College = {
   id: string;
   name: string;
   region: string;
-  role: "admin" | "editor" | "viewer";
+  role: "admin" | "editor" | "viewer" | "student";
 };
 export type Account = {
   id: string;

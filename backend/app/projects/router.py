@@ -6,7 +6,7 @@ from sqlalchemy import select
 from app.auth.dependencies import User, authorize, get_project
 from app.config import settings
 from app.db import DB
-from app.models import College, Member, Profile, Project
+from app.models import College, InterviewAssignment, Member, Profile, Project
 from app.schemas import Account, CollegeOut, Input, NewProject, ProjectOut
 
 router = APIRouter(tags=["projects"])
@@ -38,7 +38,15 @@ def projects(db: DB, user: User) -> list[Project]:
         db.scalars(
             select(Project)
             .join(Member, Member.college_id == Project.college_id)
-            .where(Member.user_id == user)
+            .where(
+                Member.user_id == user,
+                (Member.role != "student")
+                | Project.id.in_(
+                    select(InterviewAssignment.project_id).where(
+                        InterviewAssignment.student_id == user
+                    )
+                ),
+            )
             .order_by(Project.created_at.desc(), Project.id)
         )
     )

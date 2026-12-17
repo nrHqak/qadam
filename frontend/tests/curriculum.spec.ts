@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("Подтверждённый дефицит → оптимизация → утверждение и DOCX", async ({
+test("Подтверждённый дефицит → оптимизация → утверждение, DOCX и диагностика конвейера", async ({
   page,
   request,
 }) => {
@@ -140,6 +140,70 @@ test("Подтверждённый дефицит → оптимизация →
     await expect(page.getByRole("dialog")).toContainText(
       "Практических заданий в контракте · 1",
     );
+    await page.getByRole("link", { name: "Создать собеседование" }).click();
+    await button("Создать для себя").click();
+    await button("Начать собеседование").click();
+    await expect(
+      page.getByText("Локальный режим", { exact: true }),
+    ).toBeVisible();
+    await shot("lab-mobile");
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(390);
+    await page.setViewportSize({ width: 1440, height: 1024 });
+    await button("Начать разбор").click();
+    const answer = page.getByLabel("Ответ студента");
+    await answer.fill("Возможно, неисправен датчик.");
+    await button("Отправить").click();
+    await button("Осмотреть Датчик B1").click();
+    await button("Подсказка 1").click();
+    await button("Монитор ПЛК").click();
+    await button("Измерить B1").click();
+    await button("Измерить I0.0").click();
+    await button("Измерить Q0.0").click();
+    await button("B1 ↔ I0.0").click();
+    await expect(page.getByText("Журнал наблюдений · 6")).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Журнал наблюдений · 6")).toBeVisible();
+    await shot("lab");
+    const log = await page.locator("label[id^=event-]").allTextContents();
+    const zone = log.some((x) => x.includes("B1 = 0"))
+      ? "sensor"
+      : log.some((x) => x.includes("I0.0 = 0"))
+        ? "link"
+        : "drive";
+    await answer.fill("Сравниваю сигналы на входе и выходе.");
+    await button("К диагнозу").click();
+    await page.getByLabel("Зона неисправности").selectOption(zone);
+    for (const n of [3, 4, 5])
+      await page.getByLabel("Прикрепить наблюдение " + n).check();
+    await answer.fill(
+      "Сопоставил три показания с активным START и неподвижной лентой.",
+    );
+    await button("Подтвердить диагноз").click();
+    const extra = await page.getByText(/Другой стенд/).innerText();
+    await page
+      .getByLabel("Зона на новом стенде")
+      .selectOption(
+        extra.includes("B1 = 0")
+          ? "sensor"
+          : extra.includes("I0.0 = 0")
+            ? "link"
+            : "drive",
+      );
+    await answer.fill(
+      "Проверю участок, где сигнал перестал соответствовать условию запуска.",
+    );
+    await button("Завершить собеседование").click();
+    await expect(page.getByText("75 из 75 баллов")).toBeVisible();
+    await expect(page.getByText("Предварительный результат")).toBeVisible();
+    await shot("lab-results");
+    await page.locator('a[href^="#event-"]').first().click();
+    await expect(page.locator("label:target")).toBeVisible();
+    await button("Повторить задание").click();
+    await expect(button("Начать разбор")).toBeVisible();
+    await button("Все собеседования").click();
+    await expect(button("Продолжить")).toBeVisible();
     expect(errors).toEqual([]);
   } finally {
     expect((await request.delete(path)).ok()).toBeTruthy();

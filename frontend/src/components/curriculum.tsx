@@ -217,10 +217,12 @@ function Generate({
 }
 
 function VersionView({
+  writable,
   pid,
   id,
   close,
 }: {
+  writable: boolean;
   pid: string;
   id: string;
   close: () => void;
@@ -271,6 +273,19 @@ function VersionView({
             </details>
           ))}
           <p>Практических заданий в контракте · {v.assignments.length}</p>
+          {writable &&
+            v.assignments.map((task, i) => (
+              <div key={i} className="grid gap-2 border-t py-3">
+                <b>{task.scenario_title}</b>
+                <p>{task.scenario_description}</p>
+                <Link
+                  className="text-primary font-medium"
+                  href={"/interview?version=" + id + "&index=" + i}
+                >
+                  Создать собеседование
+                </Link>
+              </div>
+            ))}
         </>
       )}
     </Modal>
@@ -482,7 +497,14 @@ export default function Curriculum({ pid, writable }: Props) {
           })}
         </section>
       )}
-      {version && <VersionView pid={pid} id={version} close={() => see("")} />}
+      {version && (
+        <VersionView
+          writable={writable}
+          pid={pid}
+          id={version}
+          close={() => see("")}
+        />
+      )}
       {target && (
         <Generate
           pid={pid}

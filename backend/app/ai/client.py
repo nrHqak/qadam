@@ -69,11 +69,11 @@ class AIClient:
                 {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
             ],
         }
-        if system == prompts.CURRICULUM:
+        if system in (prompts.CURRICULUM, prompts.INTERVIEW, prompts.ARGUMENT):
             request["response_format"] = {
                 "type": "json_schema",
                 "json_schema": {
-                    "name": "curriculum_content",
+                    "name": schema.__name__,
                     "strict": True,
                     "schema": schema.model_json_schema(),
                 },
@@ -82,7 +82,9 @@ class AIClient:
             base + "/chat/completions",
             headers={"Authorization": "Bearer " + key},
             json=request,
-            timeout=httpx.Timeout(35, connect=6),
+            timeout=httpx.Timeout(
+                8 if system in (prompts.INTERVIEW, prompts.ARGUMENT) else 35, connect=5
+            ),
             follow_redirects=False,
         )
         response.raise_for_status()

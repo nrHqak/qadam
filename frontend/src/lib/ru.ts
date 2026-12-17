@@ -11,8 +11,6 @@ export const pages = {
 };
 export type Page = keyof typeof pages;
 export const purpose = {
-  interview:
-    "Здесь студенты смогут проходить практические собеседования по компетенциям проекта.",
   reports:
     "Здесь будут собраны отчёты по проекту и результаты оценки практических навыков.",
 };
@@ -25,6 +23,7 @@ export const experience = {
 export const roles = {
   admin: "Администратор",
   editor: "Редактор",
+  student: "Студент",
   viewer: "Наблюдатель",
 };
 export const date = (value: string | Date) =>

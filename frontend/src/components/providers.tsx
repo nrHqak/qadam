@@ -31,16 +31,32 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
   if (user === undefined) return <Loading />;
   if (!user) return <Login />;
-  return <SessionScope key={user}>{children}</SessionScope>;
+  return (
+    <SessionScope user={user} key={user}>
+      {children}
+    </SessionScope>
+  );
 }
-function SessionScope({ children }: { children: React.ReactNode }) {
+function SessionScope({
+  children,
+  user,
+}: {
+  children: React.ReactNode;
+  user: string;
+}) {
   const [client] = useState(
     () =>
       new QueryClient({
         defaultOptions: { queries: { retry: 1, staleTime: 30000 } },
       }),
   );
-  const [selection, setSelection] = useState({ college: "", project: "" });
+  const key = "qadam-selection-" + user;
+  const [selection, setSelection] = useState(() => {
+    const [college = "", project = ""] = (
+      typeof window === "undefined" ? "" : (sessionStorage.getItem(key) ?? "")
+    ).split("/");
+    return { college, project };
+  });
   const [collapsed, setCollapsed] = useState(false);
   return (
     <QueryClientProvider client={client}>
@@ -49,7 +65,10 @@ function SessionScope({ children }: { children: React.ReactNode }) {
           ...selection,
           collapsed,
           setCollapsed,
-          choose: (college, project) => setSelection({ college, project }),
+          choose: (college, project) => {
+            sessionStorage.setItem(key, college + "/" + project);
+            setSelection({ college, project });
+          },
         }}
       >
         {children}

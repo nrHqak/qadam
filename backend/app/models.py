@@ -69,7 +69,9 @@ class Member(Audit, Base):
     )
     role: Mapped[str]
     __table_args__ = (
-        CheckConstraint("role in ('admin','editor','viewer')", name="member_role"),
+        CheckConstraint(
+            "role in ('admin','editor','viewer','student')", name="member_role"
+        ),
     )
 
 
@@ -348,18 +350,96 @@ class Change(Entity, Base):
     )
 
 
+class SimulationTemplate(Entity, Base):
+    __tablename__ = "simulation_templates"
+    key: Mapped[str]
+    version: Mapped[int]
+    catalog: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    __table_args__ = (UniqueConstraint("key", "version"),)
+
+
+class InterviewAssignment(Child, Base):
+    __tablename__ = "interview_assignments"
+    creator_id: Mapped[UUID] = mapped_column(ForeignKey("profiles.id"))
+    student_id: Mapped[UUID] = mapped_column(ForeignKey("profiles.id"), index=True)
+    version_id: Mapped[UUID | None] = mapped_column(index=True)
+    template_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("simulation_templates.id")
+    )
+    context: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    __table_args__ = (
+        UniqueConstraint("id", "project_id"),
+        link("version_id", "curriculum_versions"),
+    )
+
+
 class Interview(Child, Base):
     __tablename__ = "interview_sessions"
+    assignment_id: Mapped[UUID | None] = mapped_column(index=True)
+    template_version: Mapped[int | None]
+    fault: Mapped[str | None]
+    phase: Mapped[str] = mapped_column(server_default="introduction")
+    status: Mapped[str] = mapped_column(server_default="active")
+    revision: Mapped[int] = mapped_column(server_default="0")
+    state: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+    __table_args__ = (link("assignment_id", "interview_assignments"),)
     user_id: Mapped[UUID] = mapped_column(ForeignKey("profiles.id"), index=True)
+
+
+class InterviewMessage(Entity, Base):
+    __tablename__ = "interview_messages"
+    session_id: Mapped[UUID] = mapped_column(
+        ForeignKey("interview_sessions.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int]
+    sender: Mapped[str]
+    phase: Mapped[str]
+    body: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    __table_args__ = (UniqueConstraint("session_id", "position"),)
+
+
+class SimulationEvent(Entity, Base):
+    __tablename__ = "simulation_events"
+    session_id: Mapped[UUID] = mapped_column(
+        ForeignKey("interview_sessions.id", ondelete="CASCADE"), index=True
+    )
+    request_id: Mapped[UUID]
+    position: Mapped[int]
+    action: Mapped[str]
+    component: Mapped[str]
+    state_version: Mapped[int]
+    result: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    __table_args__ = (
+        UniqueConstraint("session_id", "position"),
+        UniqueConstraint("session_id", "request_id"),
+    )
 
 
 class Assessment(Entity, Base):
     __tablename__ = "assessment_results"
+    report: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
     session_id: Mapped[UUID] = mapped_column(
         ForeignKey("interview_sessions.id", ondelete="CASCADE"), index=True
     )
     score: Mapped[int]
     __table_args__ = (CheckConstraint("score between 0 and 100", name="score_range"),)
+
+
+class CriterionResult(Entity, Base):
+    __tablename__ = "assessment_criteria_results"
+    assessment_id: Mapped[UUID] = mapped_column(
+        ForeignKey("assessment_results.id", ondelete="CASCADE"), index=True
+    )
+    code: Mapped[str]
+    points: Mapped[int | None]
+    maximum: Mapped[int]
+    evidence: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    __table_args__ = (
+        UniqueConstraint("assessment_id", "code"),
+        CheckConstraint(
+            "points is null or points between 0 and maximum", name="criterion_points"
+        ),
+    )
 
 
 class AnalysisRun(Child, Base):

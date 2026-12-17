@@ -29,6 +29,10 @@ import { Pipeline, ModulesButton } from "./pipeline";
 import { ProfilePhoto } from "./profile-photo";
 
 import dynamic from "next/dynamic";
+const Interview = dynamic(() => import("./interview"), {
+  ssr: false,
+  loading: () => <Loading />,
+});
 const Curriculum = dynamic(() => import("./curriculum"), {
   ssr: false,
   loading: () => <Loading />,
@@ -75,7 +79,8 @@ export function Workspace({ page }: { page: Page }) {
         )}
       </div>
     );
-  const writable = college.role !== "viewer";
+  if (college.role === "student") page = "interview";
+  const writable = college.role === "admin" || college.role === "editor";
   const adding = {
     market: "vacancies",
     programs: "programs",
@@ -156,7 +161,11 @@ export function Workspace({ page }: { page: Page }) {
           user={account.data.id}
         />
       ) : !project ? (
-        <div className="center panel">В колледже пока нет проектов</div>
+        <div className="center panel">
+          {college.role === "student"
+            ? "Вам пока не назначены собеседования"
+            : "В колледже пока нет проектов"}
+        </div>
       ) : (
         <Content
           writable={writable}
@@ -215,6 +224,7 @@ function Content({
         <Button onClick={() => void failed.refetch()}>Повторить</Button>
       </div>
     );
+  if (page === "interview") return <Interview pid={pid} writable={writable} />;
   if (page === "curriculum")
     return (
       <>

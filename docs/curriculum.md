@@ -63,4 +63,4 @@
 | GET /versions/{id} | Снимок структуры, распределение тем и задания |
 | GET /versions/{id}/assignments | Контракты практических работ утверждённых предложений |
 
-Контракт задания содержит skill_id, learning_outcome_id, curriculum_version_id, evidence_ids, scenario_title, scenario_description, learning_objectives, equipment, expected_actions, evaluation_rubric и simulation_template_id. Последнее поле допускает null. Передача реализована чтением JSON по версии. Движки собеседования, симуляции и автоматического оценивания не запускаются.
+Контракт задания содержит skill_id, learning_outcome_id, curriculum_version_id, evidence_ids, scenario_title, scenario_description, learning_objectives, equipment, expected_actions, evaluation_rubric и simulation_template_id. Последнее поле допускает null. При создании [собеседования](interviews.md) сервер читает контракт из утверждённой версии и выбирает доступный стенд по компетенции и описанию задания. Утверждение версии само по себе не создаёт попыток.

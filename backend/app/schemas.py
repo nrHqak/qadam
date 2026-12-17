@@ -70,7 +70,7 @@ class CollegeOut(BaseModel):
     id: UUID
     name: str
     region: str
-    role: Literal["admin", "editor", "viewer"]
+    role: Literal["admin", "editor", "viewer", "student"]
 
 
 class Account(BaseModel):

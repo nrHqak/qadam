@@ -64,7 +64,7 @@ User = Annotated[UUID, Depends(identity)]
 
 
 def authorize(member: Member | None, write: bool = False, admin: bool = False) -> None:
-    if member is None:
+    if member is None or member.role == "student":
         raise HTTPException(404, "Объект не найден")
     if (admin and member.role != "admin") or (write and member.role == "viewer"):
         raise HTTPException(403, "Недостаточно прав")
