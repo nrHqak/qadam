@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { request } from "@/lib/api";
@@ -46,6 +47,14 @@ export function EvidencePanel({
   const [index, pick] = useState(0);
   return (
     <Modal wide title={skill.name} close={props.close}>
+      {skill.gap != null &&
+        skill.gap > 0 &&
+        matches.some((m) => m.review_status === "confirmed") &&
+        !props.run.is_stale && (
+          <Link href={"/curriculum?result=" + skill.id} className="text-link">
+            Открыть дефицит в учебных модулях →
+          </Link>
+        )}
       {matches.length > 1 && (
         <label>
           Сопоставление

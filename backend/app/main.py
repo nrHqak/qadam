@@ -14,6 +14,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 
 from .analytics import router as analytics
 from .config import settings
+from .curriculum import router as curriculum
 from .db import DB
 from .imports import router as imports
 from .programs import router as programs
@@ -21,7 +22,7 @@ from .projects import router as projects
 from .skills import router as skills
 from .vacancies import router as vacancies
 
-app = FastAPI(title="Qadam", version="0.3.0")
+app = FastAPI(title="Qadam", version="0.4.0")
 api = APIRouter(prefix="/api/v1")
 log = logging.getLogger("qadam")
 log.setLevel(logging.INFO)
@@ -99,6 +100,6 @@ def health(db: DB) -> dict[str, str]:
     return {"status": "ok"}
 
 
-for module in (imports, projects, vacancies, programs, skills, analytics):
+for module in (imports, projects, vacancies, programs, skills, analytics, curriculum):
     api.include_router(module.router)
 app.include_router(api)

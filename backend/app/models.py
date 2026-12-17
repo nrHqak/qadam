@@ -309,7 +309,14 @@ class Version(Child, Base):
     __tablename__ = "curriculum_versions"
     program_id: Mapped[UUID]
     number: Mapped[int]
+    author_id: Mapped[UUID | None] = mapped_column(ForeignKey("profiles.id"))
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+    allocations: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+    assignments: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, server_default="[]"
+    )
     __table_args__ = (
+        UniqueConstraint("id", "project_id"),
         link("program_id", "programs"),
         UniqueConstraint("program_id", "number"),
         CheckConstraint("number>0", name="positive_version"),
@@ -318,10 +325,27 @@ class Version(Child, Base):
 
 class Change(Entity, Base):
     __tablename__ = "curriculum_changes"
-    version_id: Mapped[UUID] = mapped_column(
-        ForeignKey("curriculum_versions.id", ondelete="CASCADE"), index=True
-    )
+    version_id: Mapped[UUID] = mapped_column(index=True)
+    project_id: Mapped[UUID] = mapped_column(index=True)
+    approved_version_id: Mapped[UUID | None] = mapped_column(index=True)
+    analysis_id: Mapped[UUID | None] = mapped_column(index=True)
+    author_id: Mapped[UUID | None] = mapped_column(ForeignKey("profiles.id"))
     description: Mapped[str]
+    status: Mapped[str] = mapped_column(server_default="draft")
+    revision: Mapped[int] = mapped_column(server_default="1")
+    basis: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+    proposal: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+    simulation: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+    history: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
+    __table_args__ = (
+        link("version_id", "curriculum_versions"),
+        reference("approved_version_id", "curriculum_versions"),
+        reference("analysis_id", "analysis_runs"),
+        CheckConstraint(
+            "status in ('draft','pending_review','changes_requested','approved','rejected','superseded')",
+            name="proposal_state",
+        ),
+    )
 
 
 class Interview(Child, Base):

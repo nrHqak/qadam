@@ -29,6 +29,10 @@ import { Pipeline, ModulesButton } from "./pipeline";
 import { ProfilePhoto } from "./profile-photo";
 
 import dynamic from "next/dynamic";
+const Curriculum = dynamic(() => import("./curriculum"), {
+  ssr: false,
+  loading: () => <Loading />,
+});
 const Analysis = dynamic(() => import("./analysis"), {
   ssr: false,
   loading: () => <Loading />,
@@ -211,6 +215,20 @@ function Content({
         <Button onClick={() => void failed.refetch()}>Повторить</Button>
       </div>
     );
+  if (page === "curriculum")
+    return (
+      <>
+        <Curriculum pid={pid} writable={writable} />
+        {catalog.data && catalog.data.modules.length > 0 && (
+          <details className="panel">
+            <summary className="cursor-pointer p-4 font-medium">
+              Текущие модули · {catalog.data.modules.length}
+            </summary>
+            <Modules catalog={catalog.data} />
+          </details>
+        )}
+      </>
+    );
   if (page === "analysis")
     return jobs.data && programs.data ? (
       <Analysis
@@ -281,25 +299,13 @@ function Content({
   }
   if (page === "settings") return null;
   return (
-    <>
-      <section className="panel empty">
-        <i className="square tone0">
-          <Icon />
-        </i>
-        <h2>
-          {page === "curriculum" ? "Изменения учебных модулей" : pages[page]}
-        </h2>
-        <p>{purpose[page]}</p>
-      </section>
-      {page === "curriculum" &&
-        (catalog.data ? (
-          <section className="panel">
-            <Modules catalog={catalog.data} />
-          </section>
-        ) : (
-          <Loading />
-        ))}
-    </>
+    <section className="panel empty">
+      <i className="square tone0">
+        <Icon />
+      </i>
+      <h2>{pages[page]}</h2>
+      <p>{purpose[page]}</p>
+    </section>
   );
 }
 function Modules({ catalog }: { catalog: Catalog }) {

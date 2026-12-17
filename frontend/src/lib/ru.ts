@@ -11,8 +11,6 @@ export const pages = {
 };
 export type Page = keyof typeof pages;
 export const purpose = {
-  curriculum:
-    "Здесь можно будет просматривать версии учебного плана и изменения в модулях.",
   interview:
     "Здесь студенты смогут проходить практические собеседования по компетенциям проекта.",
   reports:

@@ -69,6 +69,15 @@ class AIClient:
                 {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
             ],
         }
+        if system == prompts.CURRICULUM:
+            request["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "curriculum_content",
+                    "strict": True,
+                    "schema": schema.model_json_schema(),
+                },
+            }
         response = httpx.post(
             base + "/chat/completions",
             headers={"Authorization": "Bearer " + key},
