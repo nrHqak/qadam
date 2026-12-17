@@ -1,6 +1,7 @@
 """Project descendants share a project key to enforce same-project links in PostgreSQL."""
 
-from datetime import datetime
+from datetime import date, datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
@@ -15,6 +16,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -95,15 +97,92 @@ def link(field: str, table: str) -> ForeignKeyConstraint:
     )
 
 
+def reference(field: str, table: str) -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(
+        [field, "project_id"], [table + ".id", table + ".project_id"]
+    )
+
+
+class Document(Child, Base):
+    __tablename__ = "source_documents"
+    name: Mapped[str]
+    kind: Mapped[str]
+    content_hash: Mapped[str]
+    original: Mapped[bytes] = mapped_column(deferred=True)
+    __table_args__ = (UniqueConstraint("id", "project_id"),)
+
+
+class Fragment(Child, Base):
+    __tablename__ = "document_fragments"
+    document_id: Mapped[UUID]
+    position: Mapped[int]
+    page: Mapped[int | None]
+    kind: Mapped[str]
+    text: Mapped[str]
+    cells: Mapped[list[list[str]] | None] = mapped_column(JSONB)
+    __table_args__ = (
+        UniqueConstraint("id", "project_id"),
+        UniqueConstraint("document_id", "position"),
+        link("document_id", "source_documents"),
+    )
+
+
+class Batch(Child, Base):
+    __tablename__ = "import_batches"
+    kind: Mapped[str]
+    name: Mapped[str]
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("profiles.id"), index=True)
+    document_id: Mapped[UUID | None] = mapped_column(index=True)
+    status: Mapped[str] = mapped_column(server_default="pending")
+    report: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+    payload: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, server_default="{}", deferred=True
+    )
+    message: Mapped[str | None]
+    __table_args__ = (
+        reference("document_id", "source_documents"),
+        CheckConstraint(
+            "status in ('pending','processing','review_required','completed','failed')",
+            name="batch_state",
+        ),
+    )
+
+
 class Vacancy(Child, Base):
+    source: Mapped[str] = mapped_column(server_default="manual")
+    source_url: Mapped[str | None]
+    external_id: Mapped[str | None]
+    published_at: Mapped[date | None]
+    imported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    region: Mapped[str | None]
+    requirements: Mapped[str | None]
+    responsibilities: Mapped[str | None]
+    raw_text: Mapped[str | None]
+    salary_min: Mapped[int | None]
+    salary_max: Mapped[int | None]
+    employment_type: Mapped[str | None]
+    content_hash: Mapped[str | None]
+    source_document_id: Mapped[UUID | None] = mapped_column(index=True)
+    is_demo: Mapped[bool] = mapped_column(server_default="false")
+    import_status: Mapped[str] = mapped_column(server_default="completed")
+    source_version: Mapped[str | None]
+
     __tablename__ = "vacancies"
     title: Mapped[str] = mapped_column(String(160))
     employer: Mapped[str] = mapped_column(String(160))
-    city: Mapped[str] = mapped_column(String(100))
-    experience: Mapped[str]
+    city: Mapped[str | None] = mapped_column(String(100))
+    experience: Mapped[str | None]
     description: Mapped[str] = mapped_column(Text, server_default="")
     __table_args__ = (
         UniqueConstraint("id", "project_id"),
+        UniqueConstraint("project_id", "source", "external_id"),
+        UniqueConstraint("project_id", "source_url"),
+        UniqueConstraint("project_id", "content_hash"),
+        reference("source_document_id", "source_documents"),
+        CheckConstraint(
+            "salary_min >= 0 and salary_max >= 0 and salary_min <= salary_max",
+            name="salary_range",
+        ),
         CheckConstraint(
             "experience in ('none','junior','middle','senior')",
             name="vacancy_experience",
@@ -112,32 +191,54 @@ class Vacancy(Child, Base):
 
 
 class Program(Child, Base):
+    qualification: Mapped[str | None]
+    total_hours: Mapped[int | None]
+    source_document_id: Mapped[UUID | None] = mapped_column(index=True)
+    source_version: Mapped[str | None]
     __tablename__ = "programs"
     title: Mapped[str] = mapped_column(String(160))
-    code: Mapped[str] = mapped_column(String(32))
+    code: Mapped[str | None] = mapped_column(String(32))
     description: Mapped[str] = mapped_column(Text, server_default="")
     __table_args__ = (
         UniqueConstraint("id", "project_id"),
         UniqueConstraint("project_id", "code"),
+        reference("source_document_id", "source_documents"),
     )
 
 
 class Module(Child, Base):
+    code: Mapped[str | None]
+    position: Mapped[int] = mapped_column(server_default="0")
+    evidence_fragment_id: Mapped[UUID | None] = mapped_column(index=True)
+    source_version: Mapped[str | None]
+    description: Mapped[str | None]
+    total_hours: Mapped[int | None]
+    theory_hours: Mapped[int | None]
+    practice_hours: Mapped[int | None]
+    assessment_hours: Mapped[int | None]
     __tablename__ = "modules"
     program_id: Mapped[UUID] = mapped_column(index=True)
     title: Mapped[str]
     __table_args__ = (
         UniqueConstraint("id", "project_id"),
+        reference("evidence_fragment_id", "document_fragments"),
         link("program_id", "programs"),
     )
 
 
 class Outcome(Child, Base):
+    code: Mapped[str | None]
+    position: Mapped[int] = mapped_column(server_default="0")
+    evidence_fragment_id: Mapped[UUID | None] = mapped_column(index=True)
+    source_version: Mapped[str | None]
+    assessment_criteria: Mapped[str | None]
+    practical_tasks: Mapped[str | None]
     __tablename__ = "learning_outcomes"
     module_id: Mapped[UUID] = mapped_column(index=True)
     description: Mapped[str]
     __table_args__ = (
         UniqueConstraint("id", "project_id"),
+        reference("evidence_fragment_id", "document_fragments"),
         link("module_id", "modules"),
     )
 
@@ -152,19 +253,32 @@ class Skill(Child, Base):
 
 
 class VacancySkill(Audit, Base):
+    evidence_fragment_id: Mapped[UUID | None] = mapped_column(index=True)
+    coverage: Mapped[float | None]
+    expert_confirmed: Mapped[bool | None]
+    is_stale: Mapped[bool] = mapped_column(server_default="false")
     __tablename__ = "vacancy_skills"
     project_id: Mapped[UUID] = mapped_column(index=True)
     vacancy_id: Mapped[UUID] = mapped_column(primary_key=True)
     skill_id: Mapped[UUID] = mapped_column(primary_key=True, index=True)
-    __table_args__ = (link("vacancy_id", "vacancies"), link("skill_id", "skills"))
+    __table_args__ = (
+        reference("evidence_fragment_id", "document_fragments"),
+        link("vacancy_id", "vacancies"),
+        link("skill_id", "skills"),
+    )
 
 
 class OutcomeSkill(Audit, Base):
+    evidence_fragment_id: Mapped[UUID | None] = mapped_column(index=True)
+    coverage: Mapped[float | None]
+    expert_confirmed: Mapped[bool | None]
+    is_stale: Mapped[bool] = mapped_column(server_default="false")
     __tablename__ = "outcome_skills"
     project_id: Mapped[UUID] = mapped_column(index=True)
     outcome_id: Mapped[UUID] = mapped_column(primary_key=True)
     skill_id: Mapped[UUID] = mapped_column(primary_key=True, index=True)
     __table_args__ = (
+        reference("evidence_fragment_id", "document_fragments"),
         link("outcome_id", "learning_outcomes"),
         link("skill_id", "skills"),
     )

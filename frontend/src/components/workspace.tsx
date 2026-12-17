@@ -25,6 +25,7 @@ import { MenuList, Option, Shell, icons } from "./shell";
 import { Button } from "./ui/button";
 import { Editor, type Edit } from "./editor";
 import { Overview, Vacancies } from "./dashboard";
+import { Pipeline, ModulesButton } from "./pipeline";
 import { ProfilePhoto } from "./profile-photo";
 
 export function Workspace({ page }: { page: Page }) {
@@ -148,7 +149,13 @@ export function Workspace({ page }: { page: Page }) {
       ) : !project ? (
         <div className="center panel">В колледже пока нет проектов</div>
       ) : (
-        <Content page={page} key={project.id} pid={project.id} open={setEdit} />
+        <Content
+          writable={writable}
+          page={page}
+          key={project.id}
+          pid={project.id}
+          open={setEdit}
+        />
       )}
       {edit && (
         <Editor
@@ -163,12 +170,14 @@ export function Workspace({ page }: { page: Page }) {
   );
 }
 function Content({
+  writable,
   page,
   pid,
   open,
 }: {
   page: Page;
   pid: string;
+  writable: boolean;
   open: (e: Edit) => void;
 }) {
   const jobs = useQuery({
@@ -206,7 +215,10 @@ function Content({
         open({ kind: "vacancies", item }),
     };
     return page === "market" ? (
-      <Vacancies {...props} />
+      <>
+        <Pipeline pid={pid} jobs={jobs.data} writable={writable} />
+        <Vacancies {...props} />
+      </>
     ) : programs.data ? (
       <Overview {...props} programs={programs.data.length} />
     ) : (
@@ -216,29 +228,38 @@ function Content({
   if (page === "programs") {
     if (!programs.data || !catalog.data) return <Loading />;
     return (
-      <section className="panel">
-        <div className="panel-head">
-          <h2>Программы проекта</h2>
-        </div>
-        {programs.data.length ? (
-          programs.data.map((item) => (
-            <button
-              className="line"
-              key={item.id}
-              onClick={() => open({ kind: "programs", item })}
-            >
-              <BookOpen />
-              <span>
-                {item.code} · {item.title}
-              </span>
-              <ChevronRight />
-            </button>
-          ))
-        ) : (
-          <p className="center">Пока нет программ</p>
-        )}
-        <Modules catalog={catalog.data} />
-      </section>
+      <>
+        <Pipeline pid={pid} writable={writable} program />
+        <section className="panel">
+          <div className="panel-head">
+            <h2>Программы проекта</h2>
+          </div>
+          {programs.data.length ? (
+            programs.data.map((item) => (
+              <div className="program-row" key={item.id}>
+                <button
+                  className="line"
+                  onClick={() => open({ kind: "programs", item })}
+                >
+                  <BookOpen />
+                  <span>
+                    {item.code ? item.code + " · " : ""}
+                    {item.title}{" "}
+                    {item.total_hours != null
+                      ? " · " + item.total_hours + " ч"
+                      : ""}
+                  </span>
+                  <ChevronRight />
+                </button>
+                <ModulesButton program={item} pid={pid} writable={writable} />
+              </div>
+            ))
+          ) : (
+            <p className="center">Пока нет программ</p>
+          )}
+          <Modules catalog={catalog.data} />
+        </section>
+      </>
     );
   }
   if (page === "settings") return null;

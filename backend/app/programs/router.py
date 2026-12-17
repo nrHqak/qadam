@@ -31,7 +31,15 @@ def read(project_id: UUID, item_id: UUID, db: DB, user: User) -> Program:
 def replace(
     project_id: UUID, item_id: UUID, body: ProgramIn, db: DB, user: User
 ) -> Program:
-    return save(find(Program, project_id, item_id, db, user, write=True), body, db)
+    from app.imports.education import save_structure, structure
+
+    item = find(Program, project_id, item_id, db, user, write=True)
+    db.refresh(item, with_for_update=True)
+    draft = structure(db, item).model_copy(update=body.model_dump(exclude_unset=True))
+    save_structure(db, item, draft)
+    db.commit()
+    db.refresh(item)
+    return item
 
 
 @router.delete("/{item_id}", status_code=204)

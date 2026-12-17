@@ -62,6 +62,9 @@ def seed(db: Session) -> None:
             title, experience, indices = data["jobs"][n % len(data["jobs"])]
             created = now - timedelta(days=day, seconds=slot)
             job = Vacancy(
+                is_demo=True,
+                source="demo",
+                region=data["region"],
                 project_id=pid,
                 title=title,
                 experience=experience,

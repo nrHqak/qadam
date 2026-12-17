@@ -63,10 +63,12 @@ export function MenuList({
 }
 export const Option = MenuUI.Item;
 export function Modal({
+  wide = false,
   title,
   close,
   children,
 }: {
+  wide?: boolean;
   title: string;
   close: () => void;
   children: React.ReactNode;
@@ -80,7 +82,10 @@ export function Modal({
     >
       <Dialog.Portal>
         <Dialog.Overlay className="veil" />
-        <Dialog.Content aria-describedby={undefined} className="modal">
+        <Dialog.Content
+          aria-describedby={undefined}
+          className={wide ? "modal wide" : "modal"}
+        >
           <div className="flex items-center justify-between gap-3">
             <Dialog.Title>{title}</Dialog.Title>
             <Dialog.Close asChild>
@@ -265,9 +270,9 @@ export function Shell({
           {account.demo && (
             <span
               className="demo"
-              title="Все вакансии и работодатели вымышлены"
+              title="Демонстрационный аккаунт. Синтетические вакансии помечены отдельно"
             >
-              Демо<span>-данные</span>
+              Демо<span>режим</span>
             </span>
           )}
           <b className="divider" />
@@ -323,8 +328,8 @@ export function Shell({
           </p>
           {account.demo && (
             <p>
-              Демонстрационные вакансии и компании вымышлены. Данные с Enbek.kz
-              не загружались.
+              Вымышленные вакансии помечены значком «Демо». Сведения об
+              источнике импортированной вакансии доступны в её карточке.
             </p>
           )}
         </Modal>

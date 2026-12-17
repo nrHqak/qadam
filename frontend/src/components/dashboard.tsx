@@ -31,6 +31,11 @@ export function Overview({
   programs,
   open,
 }: Props & { programs: number }) {
+  const imported = jobs.filter((j) => !j.is_demo && j.imported_at);
+  const ready =
+    jobs.some((j) => !j.is_demo && j.raw_text) &&
+    catalog.outcomes > 0 &&
+    !catalog.pending;
   const [all, setAll] = useState(false);
   const counts = new Map<string, number>();
   for (const skills of Object.values(catalog.links))
@@ -98,6 +103,27 @@ export function Overview({
           );
         })}
       </div>
+      <section className="panel readiness">
+        <strong>Данные проекта</strong>
+        <span>
+          Импортировано <b>{imported.length}</b>
+        </span>
+        <span>
+          Источники <b>{new Set(imported.map((j) => j.source)).size}</b>
+        </span>
+        <span>
+          Документы <b>{catalog.documents}</b>
+        </span>
+        <span className={"tag " + (ready ? "completed" : "review_required")}>
+          {ready
+            ? "Данные готовы"
+            : catalog.pending
+              ? "На проверке · " + catalog.pending
+              : !jobs.some((j) => !j.is_demo && j.raw_text)
+                ? "Нужны тексты вакансий"
+                : "Нужны результаты обучения"}
+        </span>
+      </section>
       <div className="charts">
         <Trend jobs={jobs} />
         <section className="panel chart">
@@ -139,14 +165,28 @@ export function Vacancies({
   catalog,
 }: Props & { recent?: boolean }) {
   const [search, setSearch] = useState("");
+  const [region, setRegion] = useState("");
+  const [source, setSource] = useState("");
+  const [exp, setExp] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const filtered = recent
     ? jobs.slice(0, 5)
-    : jobs.filter((v) =>
-        [v.title, v.employer, v.city, ...(catalog.links[v.id] ?? [])]
-          .join(" ")
-          .toLowerCase()
-          .includes(search.trim().toLowerCase()),
-      );
+    : jobs
+        .filter(
+          (v) =>
+            (!region || v.region === region) &&
+            (!source || v.source === source) &&
+            (!exp || v.experience === exp) &&
+            (!from || (v.published_at && v.published_at >= from)) &&
+            (!to || (v.published_at && v.published_at <= to)),
+        )
+        .filter((v) =>
+          [v.title, v.employer, v.city, ...(catalog.links[v.id] ?? [])]
+            .join(" ")
+            .toLowerCase()
+            .includes(search.trim().toLowerCase()),
+        );
   return (
     <section className="panel overflow-hidden">
       <div className="panel-head">
@@ -177,6 +217,70 @@ export function Vacancies({
           </>
         )}
       </div>
+      {!recent && (
+        <div className="filters">
+          <label>
+            Регион
+            <select value={region} onChange={(e) => setRegion(e.target.value)}>
+              <option value="">Все регионы</option>
+              {[...new Set(jobs.map((j) => j.region))].map(
+                (x) => x && <option key={x}>{x}</option>,
+              )}
+            </select>
+          </label>
+          <label>
+            Источник
+            <select value={source} onChange={(e) => setSource(e.target.value)}>
+              <option value="">Все источники</option>
+              {[...new Set(jobs.map((j) => j.source))].map((x) => (
+                <option key={x} value={x}>
+                  {sourceName(x)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Опыт
+            <select value={exp} onChange={(e) => setExp(e.target.value)}>
+              <option value="">Любой</option>
+              {Object.entries(experience).map(([k, t]) => (
+                <option key={k} value={k}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Публикация с
+            <Input
+              type="date"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+            />
+          </label>
+          <label>
+            По
+            <Input
+              type="date"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            />
+          </label>
+          <button
+            className="text-link"
+            onClick={() => {
+              setRegion("");
+              setSource("");
+              setExp("");
+              setFrom("");
+              setTo("");
+              setSearch("");
+            }}
+          >
+            Сбросить
+          </button>
+        </div>
+      )}
       {filtered.length ? (
         <div className="table-wrap">
           <table>
@@ -186,7 +290,7 @@ export function Vacancies({
                 <th>Работодатель</th>
                 <th>Город</th>
                 <th>Опыт работы</th>
-                <th>Добавлена</th>
+                <th>{recent ? "Добавлена" : "Публикация"}</th>
                 <th aria-label="Открыть" />
               </tr>
             </thead>
@@ -201,14 +305,34 @@ export function Vacancies({
                           <Icon />
                         </i>
                         {v.title}
+                        {v.is_demo && (
+                          <small aria-hidden="true" className="demo-mark">
+                            Демо
+                          </small>
+                        )}
                       </button>
                     </td>
-                    <td>{v.employer}</td>
-                    <td>{v.city}</td>
                     <td>
-                      <span className="badge">{experience[v.experience]}</span>
+                      {v.employer}
+                      {!recent && (
+                        <small className="block text-slate-500">
+                          {sourceName(v.source)}
+                        </small>
+                      )}
                     </td>
-                    <td>{date(v.created_at)}</td>
+                    <td>{v.city || v.region || "—"}</td>
+                    <td>
+                      <span className="badge">
+                        {v.experience ? experience[v.experience] : "—"}
+                      </span>
+                    </td>
+                    <td>
+                      {recent
+                        ? date(v.created_at)
+                        : v.published_at
+                          ? date(v.published_at)
+                          : "—"}
+                    </td>
                     <td>
                       <ChevronRight size={16} />
                     </td>
@@ -224,5 +348,19 @@ export function Vacancies({
         </p>
       )}
     </section>
+  );
+}
+
+function sourceName(name: string) {
+  return (
+    (
+      {
+        demo: "Демо",
+        manual: "Вручную",
+        text: "Текст",
+        csv: "CSV",
+        json: "JSON",
+      } as Record<string, string>
+    )[name] || name
   );
 }

@@ -3,7 +3,7 @@ test("Навигация и адаптивность", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
-  await expect(page.getByText("Демо-данные")).toBeVisible();
+  await expect(page.getByText("Деморежим")).toBeVisible();
   await expect(page.locator(".recharts-area-curve")).toBeVisible();
   if (process.env.SCREEN_DIR)
     await page.screenshot({
@@ -45,7 +45,7 @@ test("Навигация и адаптивность", async ({ page }) => {
 });
 test("CRUD через интерфейс", async ({ page }) => {
   await page.goto("/dashboard");
-  await expect(page.getByText("Демо-данные")).toBeVisible();
+  await expect(page.getByText("Деморежим")).toBeVisible();
   const name = "Тест " + Date.now();
   const click = async (label: string) =>
     page.getByRole("button", { name: label, exact: true }).click();

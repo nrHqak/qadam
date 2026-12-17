@@ -14,12 +14,13 @@ from starlette.middleware.base import RequestResponseEndpoint
 
 from .config import settings
 from .db import DB
+from .imports import router as imports
 from .programs import router as programs
 from .projects import router as projects
 from .skills import router as skills
 from .vacancies import router as vacancies
 
-app = FastAPI(title="Qadam", version="0.1.0")
+app = FastAPI(title="Qadam", version="0.2.0")
 api = APIRouter(prefix="/api/v1")
 log = logging.getLogger("qadam")
 log.setLevel(logging.INFO)
@@ -38,6 +39,8 @@ async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
 
 @app.exception_handler(RequestValidationError)
 async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:
+    if any("Сумма часов" in item["msg"] for item in exc.errors()):
+        return error(422, "Сумма часов превышает объём модуля")
     return error(422, "Проверьте формат и длину полей")
 
 
@@ -53,6 +56,9 @@ async def unavailable(request: Request, exc: OperationalError) -> JSONResponse:
 
 @app.middleware("http")
 async def observe(request: Request, call_next: RequestResponseEndpoint) -> Response:
+    length = request.headers.get("content-length", "")
+    if length.isdigit() and int(length) > 11 * 1024 * 1024:
+        return error(413, "Размер запроса превышает 11 МБ")
     start = time.perf_counter()
     rid = str(uuid4())
     failure = None
@@ -92,6 +98,6 @@ def health(db: DB) -> dict[str, str]:
     return {"status": "ok"}
 
 
-for module in (projects, vacancies, programs, skills):
+for module in (imports, projects, vacancies, programs, skills):
     api.include_router(module.router)
 app.include_router(api)
