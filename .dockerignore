@@ -1,0 +1,11 @@
+**
+!backend/
+!backend/app/
+!backend/app/**
+!backend/migrations/
+!backend/migrations/**
+!backend/alembic.ini
+!backend/requirements.txt
+!data/
+!data/demo.json
+**/__pycache__/
